@@ -65,6 +65,24 @@ const routes = [
     ],
   },
   {
+    path: "/dashboard/jalur",
+    name: "Dashboard Mahasiswa (Pilih Jalur & Prodi)",
+    checks: [
+      { text: "Pilih Jalur", desc: "Heading Halaman Pilih Jalur & Prodi" },
+      { text: "Seleksi Mandiri Nilai Rapor", desc: "Jalur Mandiri Rapor Aktif" },
+      { text: "Ditutup", desc: "Badge Jalur SNBP/SNBT Lewat Tanggal" },
+    ],
+  },
+  {
+    path: "/dashboard/pembayaran",
+    name: "Dashboard Mahasiswa (Pembayaran Pendaftaran)",
+    checks: [
+      { text: "Pembayaran", desc: "Heading Halaman Pembayaran" },
+      { text: "Lunas", desc: "Status Tagihan Lunas Aulia" },
+      { text: "Upload Dokumen", desc: "Tombol Lanjut ke Unggah Dokumen" },
+    ],
+  },
+  {
     path: "/dashboard/berkas",
     name: "Dashboard Mahasiswa (Unggah Dokumen)",
     checks: [

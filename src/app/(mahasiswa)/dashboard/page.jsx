@@ -12,9 +12,10 @@ import {
 
 export const metadata = { title: "Beranda" };
 
-/** Pesan dinamis berdasarkan status_berkas dan status_kelulusan di formulir. */
-function susunPemberitahuan(formulir) {
+/** Pesan dinamis berdasarkan status_berkas, tagihan, dan status_kelulusan di formulir. */
+function susunPemberitahuan(formulir, tagihan = []) {
   const { statusBerkas, statusKelulusan, langkahTerakhir, catatanRevisi, jalur } = formulir;
+  const isLunas = tagihan?.some((t) => t.status === "LUNAS");
 
   if (statusKelulusan === "LULUS") {
     return { nada: "sukses", judul: "Selamat, kamu dinyatakan lulus", isi: "Hasil seleksi sudah tersedia. Lihat program studi yang kamu terima dan cetak bukti kelulusannya.", aksi: { href: "/dashboard/kelulusan", label: "Lihat hasil seleksi" } };
@@ -28,9 +29,36 @@ function susunPemberitahuan(formulir) {
 
   switch (statusBerkas) {
     case "DRAFT":
-      return langkahTerakhir < 4
-        ? { nada: "info", judul: "Formulir belum lengkap", isi: "Lengkapi biodata dan data sekolah dulu sebelum mengunggah berkas.", aksi: { href: "/dashboard/biodata", label: "Lanjutkan pengisian" } }
-        : { nada: "info", judul: "Berkas belum lengkap", isi: "Unggah semua dokumen wajib, lalu kirim untuk diverifikasi panitia.", aksi: { href: "/dashboard/berkas", label: "Unggah berkas" } };
+      if (langkahTerakhir <= 1) {
+        return {
+          nada: "info",
+          judul: "Biodata belum lengkap",
+          isi: "Lengkapi data diri dan asal sekolahmu terlebih dahulu.",
+          aksi: { href: "/dashboard/biodata", label: "Lanjutkan pengisian biodata" },
+        };
+      }
+      if (langkahTerakhir === 2) {
+        return {
+          nada: "info",
+          judul: "Pilih jalur & program studi",
+          isi: "Pilih jalur seleksi dan program studi impianmu untuk melanjutkan pendaftaran.",
+          aksi: { href: "/dashboard/jalur", label: "Pilih jalur & prodi" },
+        };
+      }
+      if (!isLunas && langkahTerakhir < 4) {
+        return {
+          nada: "info",
+          judul: "Menunggu pembayaran pendaftaran",
+          isi: "Selesaikan pembayaran biaya pendaftaran agar kamu dapat mengunggah berkas persyaratan.",
+          aksi: { href: "/dashboard/pembayaran", label: "Bayar biaya pendaftaran" },
+        };
+      }
+      return {
+        nada: "info",
+        judul: "Berkas belum lengkap",
+        isi: "Unggah semua dokumen wajib, lalu kirim untuk diverifikasi panitia.",
+        aksi: { href: "/dashboard/berkas", label: "Unggah berkas" },
+      };
     case "DIKIRIM":
       return { nada: "tunggu", judul: "Berkas menunggu giliran diperiksa", isi: "Panitia sudah menerima berkasmu. Kamu akan mendapat notifikasi saat pemeriksaan selesai." };
     case "DALAM_REVIEW":
@@ -53,9 +81,9 @@ export default function BerandaPage() {
 }
 
 async function KontenBeranda() {
-  const { mahasiswa, formulir, berkas } = await getDataMahasiswa();
-  const tahap = hitungTahap(formulir);
-  const notif = susunPemberitahuan(formulir);
+  const { mahasiswa, formulir, berkas, tagihan } = await getDataMahasiswa();
+  const tahap = hitungTahap(formulir, tagihan);
+  const notif = susunPemberitahuan(formulir, tagihan);
 
   const wajib = gabungkanBerkas(berkas, formulir.jalur.kode).filter((d) => d.wajib);
   const terunggah = wajib.filter((d) => d.berkas).length;

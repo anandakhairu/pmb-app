@@ -7,6 +7,14 @@ const AI_API_KEY = process.env.AI_API_KEY || "";
 const AI_CHAT_MODEL = process.env.AI_CHAT_MODEL || "radoxai/gemini-3.7-flash";
 const AI_ENABLED = process.env.AI_ENABLED === "true";
 
+/** Dipakai modul lain (OCR) supaya memakai koneksi yang sama. */
+export const koneksiAI = () => ({
+  baseUrl: AI_BASE_URL,
+  apiKey: AI_API_KEY,
+  model: AI_CHAT_MODEL,
+  enabled: AI_ENABLED,
+});
+
 /**
  * Mengirim prompt percakapan ke endpoint 9Router VPS
  * @param {Array<{ role: 'system'|'user'|'assistant', content: string }>} messages

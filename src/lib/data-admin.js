@@ -294,6 +294,6 @@ export const MASTER_PRODI = [
 
 export const MASTER_JALUR = [
   { kode: "SNBP", nama: "Seleksi Nasional Berdasarkan Prestasi", biaya: 0, status: "TUTUP" },
-  { kode: "SNBT", nama: "Seleksi Nasional Berdasarkan Tes", biaya: 200000, status: "BUKA" },
-  { kode: "MANDIRI", nama: "Seleksi Mandiri Reguler", biaya: 300000, status: "BUKA" },
+  { kode: "SNBT", nama: "Seleksi Nasional Berdasarkan Tes", biaya: 200000, status: "TUTUP" },
+  { kode: "MANDIRI_RAPOR", nama: "Seleksi Mandiri Nilai Rapor", biaya: 300000, status: "BUKA" },
 ];

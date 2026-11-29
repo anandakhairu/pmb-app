@@ -148,3 +148,20 @@ ALTER TABLE tagihan_pembayaran   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE admin                ENABLE ROW LEVEL SECURITY;
 ALTER TABLE perangkat_notifikasi ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pengumuman           ENABLE ROW LEVEL SECURITY;
+-- =============================================================================
+-- FLOW PENDAFTARAN BERBAYAR (migrasi 20261129000000)
+-- Disimpan di sini juga agar database baru yang dibangun ulang dari nol
+-- langsung memuat aturan tagihan 24 jam.
+-- =============================================================================
+
+ALTER TABLE tagihan_pembayaran
+  ADD CONSTRAINT chk_tagihan_bukti
+    CHECK (status NOT IN ('MENUNGGU_KONFIRMASI', 'LUNAS') OR bukti_bayar_url IS NOT NULL),
+  ADD CONSTRAINT chk_tagihan_jatuh_tempo
+    CHECK (jatuh_tempo > created_at),
+  ADD CONSTRAINT chk_tagihan_metode
+    CHECK (metode IS NULL OR metode IN ('TRANSFER_BANK', 'QRIS'));
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_tagihan_aktif_per_formulir
+  ON tagihan_pembayaran (formulir_id)
+  WHERE status IN ('BELUM_BAYAR', 'MENUNGGU_KONFIRMASI', 'LUNAS');

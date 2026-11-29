@@ -82,102 +82,113 @@ const buka = hariKe(-30);
 const tutup = hariKe(60);
 const pengumumanHasil = hariKe(75);
 
+// Jalur yang dibuka saat ini HANYA satu: Mandiri Rapor (memakai nilai rapor).
+// Jalur nasional SNBP/SNBT disetting sudah lewat tanggal dan ditutup.
 const JALUR = [
   {
-    kode: "SNBP", nama: "SNBP", butuhUjianCbt: false, biayaPendaftaran: 0,
-    deskripsi: "Seleksi berdasarkan prestasi akademik, tanpa tes.",
-    persyaratan: ["Lulusan SMA, SMK, atau MA", "Nilai rapor semester 1 sampai 5", "Pas foto dan scan KTP atau KK"],
-  },
-  {
-    kode: "SNBT", nama: "SNBT", butuhUjianCbt: true, biayaPendaftaran: 200_000,
-    deskripsi: "Seleksi melalui tes berbasis komputer secara nasional.",
-    persyaratan: ["Lulusan SMA, SMK, atau MA", "Mengikuti tes sesuai jadwal", "Ijazah atau surat keterangan lulus"],
-  },
-  {
-    kode: "MANDIRI", nama: "Seleksi Mandiri CBT", butuhUjianCbt: true, biayaPendaftaran: 300_000,
-    deskripsi: "Seleksi mandiri kampus dengan ujian CBT.",
-    persyaratan: ["Lulusan SMA, SMK, MA, atau sederajat", "Mengikuti ujian CBT kampus", "Rapor atau transkrip nilai"],
+    kode: "MANDIRI_RAPOR", nama: "Seleksi Mandiri Nilai Rapor", butuhUjianCbt: false, biayaPendaftaran: 300_000,
+    deskripsi: "Satu-satunya jalur seleksi mandiri yang saat ini dibuka. Penilaian menggunakan nilai rapor semester 1 sampai 5.",
+    persyaratan: ["Lulusan SMA, SMK, MA, atau sederajat", "Nilai rapor semester 1 sampai 5", "Pas foto, KTP atau KK, serta ijazah atau SKL"],
   },
 ];
+
+// Jalur yang ditutup atau sudah lewat tanggal:
+const JALUR_LAMA = ["SNBP", "SNBT", "MANDIRI", "MANDIRI_UTBK"];
 
 /* -------------------------------------------------------------------------- */
 /* Pendaftar: 5 variasi status                                                */
 /* -------------------------------------------------------------------------- */
 
-const DOKUMEN = [
-  { jenis: "PAS_FOTO", file: "pas-foto.jpg", mime: "image/jpeg", ukuran: 412_000 },
-  { jenis: "KTP_KK", file: "ktp-kk.pdf", mime: "application/pdf", ukuran: 865_000 },
-  { jenis: "IJAZAH_SKL", file: "ijazah-skl.pdf", mime: "application/pdf", ukuran: 1_240_000 },
-  { jenis: "RAPOR", file: "rapor.pdf", mime: "application/pdf", ukuran: 2_100_000 },
-];
+const DOKUMEN = {
+  PAS_FOTO: { jenis: "PAS_FOTO", file: "pas-foto.jpg", mime: "image/jpeg", ukuran: 412_000 },
+  KTP_KK: { jenis: "KTP_KK", file: "ktp-kk.pdf", mime: "application/pdf", ukuran: 865_000 },
+  IJAZAH_SKL: { jenis: "IJAZAH_SKL", file: "ijazah-skl.pdf", mime: "application/pdf", ukuran: 1_240_000 },
+  RAPOR: { jenis: "RAPOR", file: "rapor.pdf", mime: "application/pdf", ukuran: 2_100_000 },
+  SERTIFIKAT_UTBK: { jenis: "SERTIFIKAT_UTBK", file: "sertifikat-utbk.pdf", mime: "application/pdf", ukuran: 640_000 },
+};
+
+// Dokumen wajib per jalur. Jalur UTBK memakai sertifikat UTBK, jalur Rapor
+// memakai rapor; keduanya tetap wajib pas foto, KTP/KK, dan ijazah/SKL.
+const DOKUMEN_JALUR = {
+  MANDIRI_UTBK: ["PAS_FOTO", "KTP_KK", "IJAZAH_SKL", "SERTIFIKAT_UTBK"],
+  MANDIRI_RAPOR: ["PAS_FOTO", "KTP_KK", "IJAZAH_SKL", "RAPOR"],
+};
 
 const CATATAN_FOTO = "Pas foto kurang jelas. Unggah ulang dengan latar polos dan resolusi lebih tinggi.";
 
-// Urutan status berkas mengikuti urutan DOKUMEN: [PAS_FOTO, KTP_KK, IJAZAH_SKL, RAPOR]
+/** Tagihan demo. jatuhTempoOffset 0 = masih berjalan, negatif = sudah lewat. */
+const tagihanDemo = (status, jamJatuhTempo) => ({
+  status,
+  jatuhTempo: jamJatuhTempo,
+});
+
 const MABA = [
   {
     email: "aulia@example.com", nama: "Aulia Rahmawati", jk: "PEREMPUAN", noHp: "081234567890",
     profil: { nik: "3374012345670001", tempatLahir: "Semarang", tanggalLahir: "2008-03-14", alamat: "Jl. Sekaran Raya No. 12", kotaKabupaten: "Kota Semarang", provinsi: "Jawa Tengah" },
     sekolah: { namaSekolah: "SMA Negeri 1 Semarang", npsn: "20328876", jurusan: "MIPA", nilai: "88.50" },
-    prodi: "SI", jalur: "MANDIRI", langkah: 4, statusBerkas: "REVISI", nomor: "PMB-2027-000123",
+    prodi: "SI", jalur: "MANDIRI_RAPOR", langkah: 4, statusBerkas: "REVISI", nomor: "PMB-2027-000123",
     finalisasi: -8, verifikator: true,
     catatanRevisi: "Pemeriksaan QA: perbaikan scan rapor semester 3.",
-    berkas: [["VALID"], ["VALID"], ["VALID"], ["REVISI", "Halaman semester 3 terpotong di bagian bawah."]],
+    tagihan: { status: "LUNAS", jatuhTempo: -8, dibayar: -8 },
+    berkas: { RAPOR: ["REVISI", "Halaman semester 3 terpotong di bagian bawah."] },
   },
   {
     email: `nadia.putri@${DOMAIN}`, nama: "Nadia Putri Rahma", jk: "PEREMPUAN", noHp: "081234567801",
     // Biodata baru terisi sebagian: belum ada NIK, alamat, dan data sekolah
     profil: { tempatLahir: "Semarang", tanggalLahir: "2008-03-14" },
     sekolah: null,
-    prodi: "SI", jalur: "SNBP", langkah: 2, statusBerkas: "DRAFT",
-    berkas: [],
+    prodi: "SI", jalur: "MANDIRI_RAPOR", langkah: 2, statusBerkas: "DRAFT",
+    tagihan: { status: "BELUM_BAYAR", jatuhTempo: 18 },
+    berkas: {},
   },
   {
     email: `raka.aditya@${DOMAIN}`, nama: "Raka Aditya Pratama", jk: "LAKI_LAKI", noHp: "081234567802",
     profil: { nik: "3374010505080002", tempatLahir: "Semarang", tanggalLahir: "2008-05-05", alamat: "Jl. Pandanaran No. 21", kotaKabupaten: "Kota Semarang", provinsi: "Jawa Tengah" },
     sekolah: { namaSekolah: "SMA Negeri 3 Semarang", npsn: "20328852", jurusan: "IPA", nilai: "86.40" },
-    prodi: "TI", jalur: "SNBT", langkah: 4, statusBerkas: "DIKIRIM", nomor: "PMB-2027-900002",
+    prodi: "TI", jalur: "MANDIRI_UTBK", langkah: 4, statusBerkas: "DIKIRIM", nomor: "PMB-2027-900002",
     finalisasi: -2,
-    berkas: [["MENUNGGU"], ["MENUNGGU"], ["MENUNGGU"], ["MENUNGGU"]],
+    tagihan: { status: "LUNAS", jatuhTempo: -2, dibayar: -2 },
+    berkas: {},
   },
   {
     email: `salsabila.ayu@${DOMAIN}`, nama: "Salsabila Ayu Lestari", jk: "PEREMPUAN", noHp: "081234567803",
     profil: { nik: "3374014409080003", tempatLahir: "Kendal", tanggalLahir: "2008-09-04", alamat: "Jl. Soekarno Hatta No. 8", kotaKabupaten: "Kendal", provinsi: "Jawa Tengah" },
     sekolah: { namaSekolah: "SMA Negeri 1 Kendal", npsn: "20301567", jurusan: "IPS", nilai: "88.75" },
-    prodi: "SI", jalur: "SNBP", langkah: 4, statusBerkas: "DALAM_REVIEW", nomor: "PMB-2027-900003",
+    prodi: "SI", jalur: "MANDIRI_RAPOR", langkah: 4, statusBerkas: "DALAM_REVIEW", nomor: "PMB-2027-900003",
     finalisasi: -5, verifikator: true,
-    berkas: [["VALID"], ["VALID"], ["MENUNGGU"], ["MENUNGGU"]],
+    tagihan: { status: "LUNAS", jatuhTempo: -5, dibayar: -5 },
+    berkas: {},
   },
   {
     email: `dimas.ardiansyah@${DOMAIN}`, nama: "Dimas Ardiansyah", jk: "LAKI_LAKI", noHp: "081234567804",
     profil: { nik: "3374011212070004", tempatLahir: "Demak", tanggalLahir: "2007-12-12", alamat: "Jl. Sultan Fatah No. 15", kotaKabupaten: "Demak", provinsi: "Jawa Tengah" },
     sekolah: { namaSekolah: "SMK Negeri 2 Semarang", npsn: "20328911", jurusan: "Teknik Komputer dan Jaringan", nilai: "82.10" },
-    prodi: "ILKOM", jalur: "MANDIRI", langkah: 4, statusBerkas: "REVISI", nomor: "PMB-2027-900004",
-    finalisasi: -7, verifikator: true,
-    catatanRevisi: CATATAN_FOTO,
-    berkas: [["REVISI", CATATAN_FOTO], ["VALID"], ["VALID"], ["VALID"]],
+    prodi: "ILKOM", jalur: "MANDIRI_UTBK", langkah: 3, statusBerkas: "DRAFT",
+    // Skenario tenggat lewat: tagihan kedaluwarsa, pendaftar harus terbitkan ulang.
+    tagihan: { status: "KEDALUWARSA", jatuhTempo: -6 },
+    berkas: {},
   },
   {
     email: `anindya.kirana@${DOMAIN}`, nama: "Anindya Kirana Dewi", jk: "PEREMPUAN", noHp: "081234567805",
     profil: { nik: "3374015507080005", tempatLahir: "Salatiga", tanggalLahir: "2008-07-15", alamat: "Jl. Diponegoro No. 40", kotaKabupaten: "Salatiga", provinsi: "Jawa Tengah" },
     sekolah: { namaSekolah: "SMA Negeri 1 Salatiga", npsn: "20329174", jurusan: "IPA", nilai: "94.20" },
-    prodi: "TI", jalur: "SNBP", langkah: 4, statusBerkas: "TERVERIFIKASI", statusKelulusan: "LULUS", nomor: "PMB-2027-900005",
+    prodi: "TI", jalur: "MANDIRI_RAPOR", langkah: 4, statusBerkas: "TERVERIFIKASI", statusKelulusan: "LULUS", nomor: "PMB-2027-900005",
     finalisasi: -14, diverifikasi: -10, ditetapkan: -2, verifikator: true, penetap: true,
     catatanKelulusan: "Selamat, Anda diterima di Teknik Informatika. Silakan lakukan registrasi ulang.",
-    berkas: [["VALID"], ["VALID"], ["VALID"], ["VALID"]],
+    tagihan: { status: "LUNAS", jatuhTempo: -14, dibayar: -14 },
+    berkas: {},
   },
   {
     email: "irfaannnnr@gmail.com", nama: "Irfan Fatkhurrizal", jk: "LAKI_LAKI", noHp: "081234567899",
     profil: { tempatLahir: "Semarang", tanggalLahir: "2006-01-01" },
     sekolah: null,
-    prodi: "SI", jalur: "SNBP", langkah: 1, statusBerkas: "DRAFT",
-    berkas: [],
+    // Belum mengonfirmasi jalur & prodi, jadi belum punya tagihan.
+    prodi: "SI", jalur: null, langkah: 2, statusBerkas: "DRAFT",
+    tagihan: null,
+    berkas: {},
   },
 ];
-
-/* -------------------------------------------------------------------------- */
-/* Eksekusi                                                                   */
-/* -------------------------------------------------------------------------- */
 
 async function main() {
   const supabase = buatSupabaseAdmin();

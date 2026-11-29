@@ -90,38 +90,51 @@ export const JALUR = [
   {
     id: "snbp",
     nama: "SNBP",
-    subjudul: "Seleksi berdasarkan prestasi",
-    deskripsi: "Jalur tanpa tes untuk siswa berprestasi. Penilaian memakai nilai rapor dan rekam jejak akademik selama SMA atau sederajat.",
+    subjudul: "Seleksi Prestasi Nasional",
+    status: "TUTUP",
+    lewatTanggal: true,
+    deskripsi: "Jalur prestasi akademik nasional berdasarkan nilai rapor SMA/SMK/MA. Periode pendaftaran telah berakhir.",
     biaya: 0,
-    periode: "3 Februari sampai 4 Maret 2027",
+    periode: "Pendaftaran Ditutup (Lewat Tanggal 15 Feb 2026)",
     persyaratan: ["Lulusan SMA, SMK, atau MA tahun 2025 sampai 2027", "Nilai rapor semester 1 sampai 5 terunggah", "Peringkat terbaik di sekolah sesuai kuota", "Pas foto dan scan KTP atau KK"],
   },
   {
     id: "snbt",
     nama: "SNBT",
-    subjudul: "Tes nasional berbasis komputer",
-    deskripsi: "Seleksi melalui tes kemampuan akademik secara nasional, untuk calon mahasiswa yang percaya diri dengan hasil tesnya.",
+    subjudul: "Tes UTBK Nasional",
+    status: "TUTUP",
+    lewatTanggal: true,
+    deskripsi: "Seleksi nasional melalui Ujian Tulis Berbasis Komputer (UTBK). Periode pendaftaran telah berakhir.",
     biaya: 200_000,
-    periode: "1 sampai 15 April 2027",
+    periode: "Pendaftaran Ditutup (Lewat Tanggal 30 Mar 2026)",
     persyaratan: ["Lulusan SMA, SMK, atau MA tahun 2025 sampai 2027", "Mengikuti tes berbasis komputer sesuai jadwal", "Ijazah atau surat keterangan lulus", "Pas foto dan scan KTP atau KK"],
   },
   {
     id: "mandiri",
-    nama: "Seleksi Mandiri",
-    subjudul: "Ujian dan seleksi kampus",
-    deskripsi: "Seleksi yang diselenggarakan langsung oleh kampus, dengan ujian CBT dan kuota terpisah di setiap program studi.",
+    nama: "Mandiri Rapor",
+    subjudul: "Seleksi Mandiri Nilai Rapor (Sedang Dibuka)",
+    status: "BUKA",
+    lewatTanggal: false,
+    deskripsi: "Satu-satunya jalur seleksi mandiri yang saat ini dibuka di Universitas ADMITRA. Penilaian murni menggunakan evaluasi nilai rapor semester 1 sampai 5 tanpa ujian tertulis.",
     biaya: 300_000,
-    periode: "1 Mei sampai 30 Juni 2027",
-    persyaratan: ["Lulusan SMA, SMK, MA, atau sederajat", "Mengikuti ujian CBT kampus", "Rapor atau transkrip nilai", "Surat keterangan penghasilan orang tua untuk penentuan UKT"],
+    periode: "Pendaftaran Dibuka s.d. 30 Juni 2027",
+    persyaratan: [
+      "Lulusan SMA, SMK, MA, atau sederajat",
+      "Nilai rapor semester 1 sampai 5 terunggah",
+      "Pas foto formal dan scan KTP atau KK",
+      "Ijazah atau Surat Keterangan Lulus (SKL)",
+      "Surat keterangan penghasilan orang tua untuk UKT",
+    ],
   },
 ];
 
 export const JADWAL = [
-  { tanggal: "3 Februari 2027", tahap: "Pendaftaran SNBP dibuka", ket: "Isi formulir dan unggah berkas." },
-  { tanggal: "1 April 2027", tahap: "Pendaftaran SNBT dibuka", ket: "Pilih jadwal tes CBT." },
-  { tanggal: "1 Mei 2027", tahap: "Pendaftaran Seleksi Mandiri dibuka", ket: "Tersedia dua gelombang." },
-  { tanggal: "15 Juli 2027", tahap: "Pengumuman hasil seleksi", ket: "Hasil tampil di akun pendaftar." },
-  { tanggal: "1 Agustus 2027", tahap: "Registrasi ulang", ket: "Pembayaran UKT dan pengambilan jas almamater." },
+  { tanggal: "15 Februari 2026", tahap: "Pendaftaran SNBP ditutup", ket: "Periode seleksi prestasi telah berakhir." },
+  { tanggal: "30 Maret 2026", tahap: "Pendaftaran SNBT ditutup", ket: "Periode tes UTBK telah berakhir." },
+  { tanggal: "Sedang Berlangsung", tahap: "Pendaftaran Mandiri Rapor dibuka", ket: "Satu-satunya jalur mandiri yang buka saat ini." },
+  { tanggal: "30 Juni 2027", tahap: "Batas akhir pendaftaran Mandiri Rapor", ket: "Finalisasi berkas dan pembayaran." },
+  { tanggal: "15 Juli 2027", tahap: "Pengumuman hasil seleksi", ket: "Hasil tampil di akun pendaftar masing-masing." },
+  { tanggal: "1 Agustus 2027", tahap: "Registrasi ulang mahasiswa baru", ket: "Pembayaran UKT dan verifikasi fisik." },
 ];
 
 export const PENGUMUMAN = [
@@ -171,31 +184,49 @@ export const getProdiPublik = cache(async () => {
 });
 
 /**
- * Mengambil daftar jalur pendaftaran aktif langsung dari database PostgreSQL.
+ * Mengambil daftar jalur pendaftaran langsung dari database PostgreSQL.
+ * @param {boolean} hanyaBuka - jika true, hanya kembalikan yang aktif & belum lewat tanggal.
  */
-export const getJalurPublik = cache(async () => {
+export const getJalurPublik = cache(async (hanyaBuka = false) => {
   try {
     const list = await prisma.jalurPendaftaran.findMany({
-      where: { aktif: true },
       orderBy: { kode: "asc" },
     });
     if (list.length > 0) {
-      return list.map((j) => ({
-        id: j.kode.toLowerCase(),
-        kode: j.kode,
-        nama: j.nama,
-        deskripsi: j.deskripsi,
-        biaya: Number(j.biayaPendaftaran),
-        persyaratan: j.persyaratan || [],
-        butuhUjianCbt: j.butuhUjianCbt,
-        tanggalBuka: j.tanggalBuka ? j.tanggalBuka.toISOString() : null,
-        tanggalTutup: j.tanggalTutup ? j.tanggalTutup.toISOString() : null,
-      }));
+      const sekarang = new Date();
+      const hasil = list.map((j) => {
+        const lewatTanggal = j.tanggalTutup ? new Date(j.tanggalTutup) < sekarang : false;
+        const aktifBuka = j.aktif && !lewatTanggal;
+        return {
+          id: j.kode.toLowerCase().replace(/_/g, "-"),
+          kode: j.kode,
+          nama: j.nama,
+          subjudul: j.kode.includes("RAPOR")
+            ? "Seleksi Mandiri Nilai Rapor"
+            : j.kode === "SNBP"
+            ? "Seleksi Prestasi Nasional"
+            : "Seleksi Berbasis Tes",
+          deskripsi: j.deskripsi,
+          biaya: Number(j.biayaPendaftaran),
+          persyaratan: j.persyaratan || [],
+          butuhUjianCbt: j.butuhUjianCbt,
+          aktif: aktifBuka,
+          status: aktifBuka ? "BUKA" : "TUTUP",
+          lewatTanggal,
+          periode: lewatTanggal
+            ? "Pendaftaran Ditutup (Lewat Tanggal)"
+            : "Pendaftaran Dibuka s.d. 30 Juni 2027",
+          tanggalBuka: j.tanggalBuka ? j.tanggalBuka.toISOString() : null,
+          tanggalTutup: j.tanggalTutup ? j.tanggalTutup.toISOString() : null,
+        };
+      });
+
+      return hanyaBuka ? hasil.filter((j) => j.aktif) : hasil;
     }
   } catch (err) {
     console.error("Prisma error in getJalurPublik:", err.message);
   }
-  return JALUR;
+  return hanyaBuka ? JALUR.filter((j) => j.status === "BUKA") : JALUR;
 });
 
 /**

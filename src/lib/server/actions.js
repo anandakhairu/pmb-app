@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { prisma } from "../prisma.js";
+import { TENGGAT_TAGIHAN_JAM, MAKS_TAGIHAN_KETAT, rupiah } from "../pendaftaran.js";
 import { simpanOutboxNotifikasi } from "./outbox.js";
 import { jalankanOutboxDispatcher } from "./outbox-dispatcher.js";
 
@@ -98,12 +99,22 @@ export async function simpanVerifikasiBerkasAction(payload) {
             ? "Selamat! Berkas pendaftaran Anda telah dinyatakan VALID oleh panitia."
             : "Ada berkas yang memerlukan revisi. Silakan periksa catatan perbaikan di portal.";
 
+        // Status berkas DIKIRIM juga dipakai saat pendaftar sudah submit tapi belum
+        // bayar; admin yang memverifikasi berkas ikut menagih biaya pendaftaran.
+        const tagihanBelumLunas =
+          statusBerkas === "TERVERIFIKASI" &&
+          (await tx.tagihanPembayaran.count({
+            where: { formulirId, status: { in: ["BELUM_BAYAR", "MENUNGGU_KONFIRMASI", "KEDALUWARSA"] } },
+          })) > 0;
+
         await simpanOutboxNotifikasi(tx, {
           targetId: formulirUpdate.mahasiswaId,
           targetType: "MAHASISWA",
           judul: statusBerkas === "TERVERIFIKASI" ? "Berkas Terverifikasi" : "Perlu Revisi Berkas",
-          pesan: pesanBody,
-          url: "/dashboard/berkas",
+          pesan: tagihanBelumLunas
+            ? `${pesanBody} Namun biaya pendaftaran belum lunas: selesaikan pembayaran di halaman Jalur & pembayaran.`
+            : pesanBody,
+          url: tagihanBelumLunas ? "/dashboard/jalur" : "/dashboard/berkas",
           tag: `pmb-verifikasi-${formulirId}`,
           idempotencyKey: `verif-${formulirId}-${statusBerkas}`,
         });
@@ -118,6 +129,7 @@ export async function simpanVerifikasiBerkasAction(payload) {
     await safeRevalidate(`/admin/verifikasi/${formulirId}`);
     await safeRevalidate("/dashboard");
     await safeRevalidate("/dashboard/berkas");
+    await safeRevalidate("/dashboard/jalur");
 
     // 5. Trigger outbox dispatcher di luar transaksi database (non-blocking)
     jalankanOutboxDispatcher(10).catch((err) => {
@@ -254,6 +266,25 @@ export async function finalisasiPendaftaranAction(formulirId) {
         throw new Error(`Pendaftaran tidak dapat difinalisasi karena status saat ini: ${formulir.statusBerkas}`);
       }
 
+      const dok = await tx.formulirPendaftaran.findUnique({
+        where: { id: formulirId },
+        include: { berkas: true, jalur: true },
+      });
+
+      // Berkas wajib untuk jalur ini harus ada di Storage.
+      const ada = new Set(dok.berkas.map((b) => b.jenis));
+      const belum = daftarDokumen(dok.jalur.kode).filter((d) => d.wajib && !ada.has(d.jenis));
+      if (belum.length) throw new Error(`Dokumen wajib belum diunggah: ${belum.map((d) => d.nama).join(", ")}.`);
+
+      // Pendaftaran baru sah setelah biaya pendaftaran lunas (CHECK chk_tagihan_bukti).
+      const tagihan = await tx.tagihanPembayaran.findFirst({
+        where: { formulirId },
+        orderBy: { createdAt: "desc" },
+      });
+      if (tagihan?.status !== "LUNAS") {
+        throw new Error("Biaya pendaftaran belum lunas. Selesaikan pembayaran lalu kirim ulang.");
+      }
+
       let nomor = formulir.nomorPendaftaran;
       if (!nomor) {
         const seqRes = await tx.$queryRaw`SELECT nextval('seq_nomor_pendaftaran') as seq`;
@@ -299,7 +330,7 @@ export async function finalisasiPendaftaranAction(formulirId) {
     console.error("Gagal finalisasi pendaftaran:", error);
     return {
       success: false,
-      error: "Gagal memfinalisasi berkas pendaftaran. Silakan coba kembali.",
+      error: error.message || "Gagal memfinalisasi berkas pendaftaran. Silakan coba kembali.",
     };
   }
 }
@@ -427,5 +458,201 @@ export async function ambilProfilPenggunaAction(email) {
     role: emailLower.includes("admin") ? "ADMIN" : "PENDAFTAR",
   };
 }
+
+/**
+ * Server Action: Menyimpan pilihan jalur pendaftaran & program studi mahasiswa,
+ * serta menerbitkan tagihan pembayaran otomatis jika belum ada tagihan aktif.
+ */
+export async function simpanPilihanJalurProdiAction({ formulirId, jalurId, prodiId }) {
+  if (!formulirId || !jalurId || !prodiId) {
+    return { success: false, error: "Formulir, Jalur, dan Program Studi wajib dipilih." };
+  }
+
+  try {
+    const res = await prisma.$transaction(async (tx) => {
+      // 1. Verifikasi formulir
+      const formulir = await tx.formulirPendaftaran.findUnique({
+        where: { id: formulirId },
+        include: { jalur: true, prodi: true },
+      });
+      if (!formulir) throw new Error("Formulir pendaftaran tidak ditemukan.");
+      if (formulir.statusBerkas !== "DRAFT" && formulir.statusBerkas !== "REVISI") {
+        throw new Error("Formulir tidak dapat diubah karena status: " + formulir.statusBerkas);
+      }
+
+      // 2. Verifikasi jalur
+      const jalurDipilih = await tx.jalurPendaftaran.findUnique({
+        where: { id: jalurId },
+      });
+      if (!jalurDipilih) throw new Error("Jalur pendaftaran tidak ditemukan.");
+
+      const sekarang = new Date();
+      if (jalurDipilih.tanggalTutup && new Date(jalurDipilih.tanggalTutup) < sekarang) {
+        throw new Error(`Pendaftaran jalur ${jalurDipilih.nama} sudah ditutup (lewat tanggal).`);
+      }
+      if (!jalurDipilih.aktif) {
+        throw new Error(`Pendaftaran jalur ${jalurDipilih.nama} saat ini tidak dibuka.`);
+      }
+
+      // 3. Verifikasi prodi
+      const prodiDipilih = await tx.programStudi.findUnique({
+        where: { id: prodiId },
+      });
+      if (!prodiDipilih) throw new Error("Program studi tidak ditemukan.");
+
+      // 4. Update formulir pendaftaran
+      const formulirUpdate = await tx.formulirPendaftaran.update({
+        where: { id: formulirId },
+        data: {
+          jalurId,
+          prodiId,
+          langkahTerakhir: Math.max(formulir.langkahTerakhir || 1, 3),
+        },
+      });
+
+      // 5. Cek apakah sudah ada tagihan aktif
+      const tagihanAktif = await tx.tagihanPembayaran.findFirst({
+        where: {
+          formulirId,
+          status: { in: ["BELUM_BAYAR", "MENUNGGU_KONFIRMASI", "LUNAS"] },
+        },
+      });
+
+      let tagihan = tagihanAktif;
+      if (!tagihanAktif) {
+        // Terbitkan tagihan baru 24 jam ke depan
+        const randNum = Math.floor(100000 + Math.random() * 900000);
+        const nomorTagihan = `INV-2027-${randNum}`;
+        const biaya = Number(jalurDipilih.biayaPendaftaran) || 300_000;
+
+        tagihan = await tx.tagihanPembayaran.create({
+          data: {
+            formulirId,
+            nomorTagihan,
+            deskripsi: `Biaya Pendaftaran - ${jalurDipilih.nama}`,
+            nominal: biaya,
+            status: "BELUM_BAYAR",
+            jatuhTempo: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          },
+        });
+      }
+
+      return { formulir: formulirUpdate, tagihan };
+    }, { maxWait: 15000, timeout: 20000 });
+
+    await safeRevalidate("/dashboard");
+    await safeRevalidate("/dashboard/jalur");
+    await safeRevalidate("/dashboard/pembayaran");
+
+    return { success: true, data: res };
+  } catch (err) {
+    console.error("Gagal simpan pilihan jalur & prodi:", err);
+    return { success: false, error: err.message || "Gagal menyimpan pilihan jalur dan prodi." };
+  }
+}
+
+/**
+ * Server Action: Melunasi tagihan biaya pendaftaran (simulasi pembayaran instan / verifikasi bayar).
+ */
+export async function bayarTagihanPendaftaranAction({ tagihanId, formulirId, metode = "TRANSFER_BANK" }) {
+  if (!tagihanId && !formulirId) {
+    return { success: false, error: "ID Tagihan atau ID Formulir wajib disertakan." };
+  }
+
+  try {
+    const hasil = await prisma.$transaction(async (tx) => {
+      // 1. Cari tagihan
+      const tagihan = tagihanId
+        ? await tx.tagihanPembayaran.findUnique({ where: { id: tagihanId }, include: { formulir: true } })
+        : await tx.tagihanPembayaran.findFirst({
+            where: { formulirId, status: { in: ["BELUM_BAYAR", "MENUNGGU_KONFIRMASI"] } },
+            include: { formulir: true },
+          });
+
+      if (!tagihan) throw new Error("Tagihan pembayaran tidak ditemukan.");
+      if (tagihan.status === "LUNAS") {
+        return tagihan; // Sudah lunas
+      }
+
+      const metodeValid = ["TRANSFER_BANK", "QRIS"].includes(metode) ? metode : "TRANSFER_BANK";
+
+      // 2. Update status tagihan ke LUNAS
+      const updatedTagihan = await tx.tagihanPembayaran.update({
+        where: { id: tagihan.id },
+        data: {
+          status: "LUNAS",
+          dibayarAt: new Date(),
+          metode: metodeValid,
+          buktiBayarUrl: tagihan.buktiBayarUrl || `/bukti/pembayaran-${tagihan.nomorTagihan}.png`,
+        },
+      });
+
+      // 3. Update langkah formulir ke langkah 4 (siap unggah berkas)
+      await tx.formulirPendaftaran.update({
+        where: { id: tagihan.formulirId },
+        data: {
+          langkahTerakhir: Math.max(tagihan.formulir.langkahTerakhir || 1, 4),
+        },
+      });
+
+      // 4. Catat notifikasi sukses pembayaran ke outbox
+      if (tagihan.formulir.mahasiswaId) {
+        await simpanOutboxNotifikasi(tx, {
+          targetId: tagihan.formulir.mahasiswaId,
+          targetType: "MAHASISWA",
+          judul: "Pembayaran Biaya Pendaftaran Berhasil",
+          pesan: `Biaya pendaftaran (${tagihan.nomorTagihan}) telah terkonfirmasi lunas. Silakan lanjutkan ke tahap Unggah Dokumen.`,
+          url: "/dashboard/berkas",
+          tag: `pmb-bayar-${tagihan.id}`,
+          idempotencyKey: `bayar-${tagihan.id}`,
+        });
+      }
+
+      return updatedTagihan;
+    }, { maxWait: 15000, timeout: 20000 });
+
+    await safeRevalidate("/dashboard");
+    await safeRevalidate("/dashboard/pembayaran");
+    await safeRevalidate("/dashboard/berkas");
+
+    jalankanOutboxDispatcher(5).catch(() => {});
+
+    return { success: true, data: hasil };
+  } catch (err) {
+    console.error("Gagal memproses pembayaran:", err);
+    return { success: false, error: err.message || "Gagal memproses pembayaran pendaftaran." };
+  }
+}
+
+/**
+ * Server Action: Mengunggah bukti pembayaran manual (transfer bank / resi)
+ */
+export async function uploadBuktiBayarAction({ tagihanId, buktiUrl, metode = "TRANSFER_BANK" }) {
+  if (!tagihanId || !buktiUrl) {
+    return { success: false, error: "ID Tagihan dan file bukti pembayaran wajib disertakan." };
+  }
+
+  try {
+    const metodeValid = ["TRANSFER_BANK", "QRIS"].includes(metode) ? metode : "TRANSFER_BANK";
+
+    const updated = await prisma.tagihanPembayaran.update({
+      where: { id: tagihanId },
+      data: {
+        status: "MENUNGGU_KONFIRMASI",
+        buktiBayarUrl: buktiUrl,
+        metode: metodeValid,
+      },
+    });
+
+    await safeRevalidate("/dashboard/pembayaran");
+    await safeRevalidate("/dashboard");
+
+    return { success: true, data: updated };
+  } catch (err) {
+    console.error("Gagal unggah bukti bayar:", err);
+    return { success: false, error: err.message || "Gagal menyimpan bukti pembayaran." };
+  }
+}
+
 
 

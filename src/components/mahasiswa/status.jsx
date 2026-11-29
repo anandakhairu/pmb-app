@@ -85,19 +85,22 @@ export function Pemberitahuan({ nada = "info", judul, isi, aksi }) {
 /* --------------------------------- STEPPER -------------------------------- */
 
 const TAHAP = [
-  { judul: "Draft", ket: "Isi formulir" },
+  { judul: "Biodata", ket: "Data diri" },
+  { judul: "Jalur & Prodi", ket: "Pilihan seleksi" },
+  { judul: "Pembayaran", ket: "Biaya pendaftaran" },
   { judul: "Berkas", ket: "Unggah dokumen" },
-  { judul: "Verifikasi", ket: "Diperiksa panitia" },
-  { judul: "Hasil", ket: "Pengumuman seleksi" },
+  { judul: "Hasil", ket: "Pengumuman" },
 ];
 
 /**
- * Stepper horizontal. indeks = tahap yang sedang berjalan (0 sampai 3);
- * indeks 4 berarti semua tahap selesai. peringatan = tahap berjalan butuh perbaikan.
+ * Stepper horizontal 5 tahap alur pendaftaran.
+ * indeks = tahap yang sedang berjalan (0 sampai 4);
+ * indeks 5 berarti semua tahap selesai.
+ * peringatan = tahap berjalan butuh perbaikan.
  */
 export function Stepper({ indeks, peringatan = false }) {
   return (
-    <ol className="grid grid-cols-4" aria-label="Tahapan pendaftaran">
+    <ol className="grid grid-cols-5" aria-label="Tahapan pendaftaran">
       {TAHAP.map((t, i) => {
         const selesai = i < indeks;
         const berjalan = i === indeks;

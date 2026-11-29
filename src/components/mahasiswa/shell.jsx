@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { Dialog } from "radix-ui";
 import {
+  Compass,
+  CreditCard,
   FolderUp,
   GraduationCap,
   Globe,
@@ -21,6 +23,8 @@ import { createClient } from "@/lib/supabase/client";
 const MENU = [
   { href: "/dashboard", label: "Beranda", ikon: House, tepat: true },
   { href: "/dashboard/biodata", label: "Biodata", ikon: UserRound },
+  { href: "/dashboard/jalur", label: "Pilih Jalur & Prodi", ikon: Compass },
+  { href: "/dashboard/pembayaran", label: "Pembayaran", ikon: CreditCard },
   { href: "/dashboard/berkas", label: "Unggah Berkas", ikon: FolderUp, kunciPerhatian: "berkas" },
   { href: "/dashboard/kelulusan", label: "Hasil Seleksi", ikon: GraduationCap },
 ];

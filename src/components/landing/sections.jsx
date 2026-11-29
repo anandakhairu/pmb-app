@@ -55,7 +55,18 @@ export function Jalur() {
           {JALUR.map((j) => (
             <article key={j.id} id={`jalur-${j.id}`} className="grid gap-6 border-t border-neutral-300 py-10 md:grid-cols-12 md:gap-10">
               <div className="md:col-span-3">
-                <h3 className="text-2xl font-extrabold tracking-tight text-[#2F4A3B]">{j.nama}</h3>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-2xl font-extrabold tracking-tight text-[#2F4A3B]">{j.nama}</h3>
+                  {j.status === "TUTUP" ? (
+                    <span className="rounded-full bg-neutral-200/90 px-2.5 py-0.5 text-[11px] font-bold text-neutral-600">
+                      Ditutup
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                      Buka
+                    </span>
+                  )}
+                </div>
                 <p className="mt-1 text-sm font-medium text-[#5C836A]">{j.subjudul}</p>
                 <p className="mt-4 flex items-start gap-2 text-sm text-neutral-500">
                   <CalendarDays className="mt-0.5 size-4 shrink-0" />
@@ -76,9 +87,15 @@ export function Jalur() {
               <div className="md:col-span-3 md:text-right">
                 <p className="text-sm text-neutral-500">Biaya pendaftaran</p>
                 <p className="text-2xl font-extrabold tracking-tight text-neutral-900">{j.biaya === 0 ? "Gratis" : rupiah.format(j.biaya)}</p>
-                <Link href="/register" className="mt-5 inline-block text-sm font-semibold text-[#4B6E5A] underline underline-offset-4 hover:text-[#2F4A3B]">
-                  Daftar melalui {j.nama}
-                </Link>
+                {j.status === "TUTUP" ? (
+                  <span className="mt-5 inline-block text-xs font-semibold text-neutral-400">
+                    Pendaftaran Jalur Ini Sudah Berakhir
+                  </span>
+                ) : (
+                  <Link href="/register" className="mt-5 inline-block text-sm font-semibold text-[#4B6E5A] underline underline-offset-4 hover:text-[#2F4A3B]">
+                    Daftar melalui {j.nama}
+                  </Link>
+                )}
               </div>
             </article>
           ))}

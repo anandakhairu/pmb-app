@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { z } from "zod";
-import { CircleCheck, Loader2 } from "lucide-react";
+import { ArrowRight, CircleCheck, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -188,26 +189,35 @@ export function FormBiodata({ mahasiswa, sekolah, terkunci = false }) {
         </Bidang>
       </fieldset>
 
-      {!terkunci && (
-        <div className="flex flex-col gap-4 border-t border-neutral-200 pt-8 sm:flex-row sm:items-center sm:justify-between">
-          <div aria-live="polite" className="text-sm">
-            {tersimpan && (
-              <p className="flex items-center gap-2 font-semibold text-[#2F4A3B]">
-                <CircleCheck className="size-4 text-[#4B6E5A]" aria-hidden />
-                Biodata tersimpan
-              </p>
-            )}
-            {galatForm && <p role="alert" className="font-medium text-[#B45309]">{galatForm}</p>}
-          </div>
-          <Button
-            type="submit"
-            disabled={menyimpan}
-            className="h-12 rounded-lg bg-[#4B6E5A] px-8 text-[15px] font-semibold text-white hover:bg-[#5C836A] disabled:opacity-70"
-          >
-            {menyimpan ? (<><Loader2 className="size-4 animate-spin" aria-hidden />Menyimpan</>) : "Simpan biodata"}
-          </Button>
+      <div className="flex flex-col gap-4 border-t border-neutral-200 pt-8 sm:flex-row sm:items-center sm:justify-between">
+        <div aria-live="polite" className="text-sm">
+          {tersimpan && (
+            <p className="flex items-center gap-2 font-semibold text-[#2F4A3B]">
+              <CircleCheck className="size-4 text-[#4B6E5A]" aria-hidden />
+              Biodata tersimpan. Lanjutkan ke pemilihan jalur & prodi.
+            </p>
+          )}
+          {galatForm && <p role="alert" className="font-medium text-[#B45309]">{galatForm}</p>}
         </div>
-      )}
+        <div className="flex flex-wrap items-center gap-3">
+          {!terkunci && (
+            <Button
+              type="submit"
+              disabled={menyimpan}
+              className="h-12 rounded-lg bg-[#4B6E5A] px-7 text-[15px] font-semibold text-white hover:bg-[#5C836A] disabled:opacity-70"
+            >
+              {menyimpan ? (<><Loader2 className="mr-2 size-4 animate-spin" aria-hidden />Menyimpan</>) : "Simpan biodata"}
+            </Button>
+          )}
+          <Link
+            href="/dashboard/jalur"
+            className="inline-flex h-12 items-center gap-2 rounded-lg border border-[#4B6E5A] bg-white px-6 text-[15px] font-semibold text-[#4B6E5A] transition-colors hover:bg-[#4B6E5A]/10"
+          >
+            Lanjut: Pilih Jalur & Prodi
+            <ArrowRight className="size-4.5" />
+          </Link>
+        </div>
+      </div>
     </form>
   );
 }

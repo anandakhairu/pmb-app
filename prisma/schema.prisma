@@ -60,6 +60,7 @@ enum JenisDokumen {
   IJAZAH_SKL
   RAPOR
   SURAT_KETERANGAN_PENGHASILAN
+  SERTIFIKAT_UTBK
   DOKUMEN_PENDUKUNG
 
   @@map("jenis_dokumen")
@@ -267,6 +268,8 @@ model BerkasDokumen {
   ukuranByte        Int                    @map("ukuran_byte")
   statusVerifikasi  StatusVerifikasiBerkas @default(MENUNGGU) @map("status_verifikasi")
   catatan           String?                @db.Text
+  /// Hasil ekstraksi OCR (GLM vision). NULL bila ekstraksi gagal atau dilewati.
+  hasilOcr          Json?                  @map("hasil_ocr")
   createdAt         DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -314,6 +317,7 @@ model TagihanPembayaran {
   nominal        Decimal       @db.Decimal(12, 2)
   status         StatusTagihan @default(BELUM_BAYAR)
   metode         String?       @db.VarChar(50)
+  /// Path bukti transfer di bucket privat (bukan URL publik).
   buktiBayarUrl  String?       @map("bukti_bayar_url") @db.Text
   jatuhTempo     DateTime      @map("jatuh_tempo") @db.Timestamptz(6)
   dibayarAt      DateTime?     @map("dibayar_at") @db.Timestamptz(6)

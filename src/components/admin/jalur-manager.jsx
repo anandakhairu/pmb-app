@@ -8,11 +8,12 @@ import { toggleJalurPendaftaranAction } from "@/lib/server/actions";
 function getPeriodeJalur(kode) {
   switch (kode) {
     case "SNBP":
-      return "3 Feb – 4 Mar 2027";
+      return "Ditutup (Lewat Tanggal 15 Feb 2026)";
     case "SNBT":
-      return "1 – 15 Apr 2027";
+      return "Ditutup (Lewat Tanggal 30 Mar 2026)";
     case "MANDIRI":
-      return "1 Mei – 30 Jun 2027";
+    case "MANDIRI_RAPOR":
+      return "Dibuka s.d. 30 Jun 2027";
     default:
       return "Sesuai Kalender Akademik";
   }
