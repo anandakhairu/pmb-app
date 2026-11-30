@@ -2,9 +2,11 @@
 
 import { z } from "zod";
 import { prisma } from "../prisma.js";
-import { TENGGAT_TAGIHAN_JAM, MAKS_TAGIHAN_KETAT, rupiah } from "../pendaftaran.js";
+import { getDataMahasiswa } from "../data-mahasiswa.js";
+import { TENGGAT_TAGIHAN_JAM, daftarDokumen, jenisWajib } from "../pendaftaran.js";
 import { simpanOutboxNotifikasi } from "./outbox.js";
 import { jalankanOutboxDispatcher } from "./outbox-dispatcher.js";
+import { createClient } from "../supabase/server.js";
 
 // Safe wrapper untuk revalidatePath yang bekerja di Next.js maupun runner standalone test
 async function safeRevalidate(path) {
@@ -18,12 +20,36 @@ async function safeRevalidate(path) {
   }
 }
 
+/**
+ * Identitas server-side dari cookie sesi Supabase. Tanpa sesi -> null.
+ * ID dari client tidak pernah dipercaya untuk kepemilikan maupun audit.
+ */
+async function identitasSesi() {
+  const supabase = await createClient();
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getUser();
+  return data?.user ?? null;
+}
+
+/** Akun admin aktif (panitia) untuk user sesi saat ini. */
+async function adminSesi() {
+  const user = await identitasSesi();
+  if (!user) throw new Error("Sesi habis. Silakan login ulang.");
+  const admin = await prisma.admin.findFirst({
+    where: { authUserId: user.id, aktif: true },
+    select: { id: true, nama: true },
+  });
+  if (!admin) throw new Error("Akun ini bukan panitia PMB yang aktif.");
+  return admin;
+}
+
 // =============================================================================
 // SERVER ACTIONS: DATABASE PERSISTENCE & TIER 2 VALIDATION
 // =============================================================================
 
 const verifikasiSchema = z.object({
   formulirId: z.string().uuid("Formulir ID tidak valid"),
+  adminId: z.string().uuid().nullable().optional(),
   statusBerkas: z.enum(["TERVERIFIKASI", "REVISI", "DALAM_REVIEW"]),
   catatanRevisi: z.string().nullable().optional(),
   hasilPerBerkas: z.record(
@@ -49,14 +75,15 @@ export async function simpanVerifikasiBerkasAction(payload) {
     };
   }
 
-  const { formulirId, statusBerkas, catatanRevisi, hasilPerBerkas, kirimNotifikasi } = parsed.data;
+  const { formulirId, adminId, statusBerkas, catatanRevisi, hasilPerBerkas, kirimNotifikasi } = parsed.data;
 
   try {
     const hasil = await prisma.$transaction(async (tx) => {
-      // 1. Ambil admin verifikator pertama yang aktif
+      // 1. Verifikator dari sesi admin; fallback admin aktif pertama (tanpa sesi DB).
       const admin = await tx.admin.findFirst({
-        where: { aktif: true },
+        where: adminId ? { id: adminId, aktif: true } : { aktif: true },
         select: { id: true, nama: true },
+        orderBy: { createdAt: "asc" },
       });
 
       // 2. State Machine: Hanya formulir yang sudah dikirim yang dapat diverifikasi admin
@@ -66,6 +93,14 @@ export async function simpanVerifikasiBerkasAction(payload) {
       if (!existingForm) throw new Error("Formulir pendaftaran tidak ditemukan");
       if (existingForm.statusBerkas === "DRAFT") {
         throw new Error("Formulir masih berstatus DRAFT dan belum difinalisasi oleh pendaftar.");
+      }
+
+      // Verifikasi TERVERIFIKASI hanya sah bila biaya pendaftaran sudah lunas.
+      if (statusBerkas === "TERVERIFIKASI") {
+        const lunas = await tx.tagihanPembayaran.count({ where: { formulirId, status: "LUNAS" } });
+        if (!lunas) {
+          throw new Error("Biaya pendaftaran belum lunas. Konfirmasi pembayaran pendaftar terlebih dahulu.");
+        }
       }
 
       // 3. Update status formulir pendaftaran
@@ -255,6 +290,12 @@ export async function simpanBiodataAction(formData) {
  */
 export async function finalisasiPendaftaranAction(formulirId) {
   try {
+    // Kepemilikan: formulir harus milik pendaftar yang sedang login (cookies tidak bisa dibaca di dalam tx interaktif).
+    const { formulir: sesiFormulir } = await getDataMahasiswa();
+    if (!sesiFormulir || sesiFormulir.id !== formulirId) {
+      throw new Error("Formulir tidak ditemukan untuk akun ini.");
+    }
+
     const hasil = await prisma.$transaction(async (tx) => {
       const formulir = await tx.formulirPendaftaran.findUnique({
         where: { id: formulirId },
@@ -271,10 +312,17 @@ export async function finalisasiPendaftaranAction(formulirId) {
         include: { berkas: true, jalur: true },
       });
 
-      // Berkas wajib untuk jalur ini harus ada di Storage.
-      const ada = new Set(dok.berkas.map((b) => b.jenis));
-      const belum = daftarDokumen(dok.jalur.kode).filter((d) => d.wajib && !ada.has(d.jenis));
-      if (belum.length) throw new Error(`Dokumen wajib belum diunggah: ${belum.map((d) => d.nama).join(", ")}.`);
+      // Semua dokumen wajib jalur ini harus ada dan belum ditandai perlu revisi.
+      const wajib = new Set(jenisWajib(dok.jalur.kode));
+      const belum = [...wajib].filter((jenis) => !dok.berkas.some((b) => b.jenis === jenis));
+      if (belum.length) {
+        const nama = daftarDokumen(dok.jalur.kode).filter((d) => belum.includes(d.jenis)).map((d) => d.nama);
+        throw new Error(`Dokumen wajib belum diunggah: ${nama.join(", ")}.`);
+      }
+      const perluRevisi = dok.berkas.filter((b) => wajib.has(b.jenis) && b.statusVerifikasi === "REVISI");
+      if (perluRevisi.length) {
+        throw new Error(`Unggah ulang dokumen yang perlu direvisi: ${perluRevisi.map((b) => b.namaFile).join(", ")}.`);
+      }
 
       // Pendaftaran baru sah setelah biaya pendaftaran lunas (CHECK chk_tagihan_bukti).
       const tagihan = await tx.tagihanPembayaran.findFirst({

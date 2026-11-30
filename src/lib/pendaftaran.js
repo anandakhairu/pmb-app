@@ -61,11 +61,17 @@ export function daftarDokumen(jalurKode) {
 /** Jenis dokumen wajib (dipakai route upload untuk membedakan wajib/opsional). */
 export const jenisWajib = (jalurKode) => daftarDokumen(jalurKode).filter((d) => d.wajib).map((d) => d.jenis);
 
-export const rupiah = new Intl.NumberFormat("id-ID", {
-  style: "currency",
-  currency: "IDR",
-  maximumFractionDigits: 0,
-});
+/**
+ * Rupiah dari angka mentah. Sengaja fungsi, bukan Intl.NumberFormat bersama:
+ * instance format tidak boleh menyeberang boundary server -> client.
+ */
+export function rupiah(nominal) {
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+  }).format(Number(nominal) || 0);
+}
 
 /** Sisa waktu tagihan dalam bentuk ringkas, mis. "21 jam 4 menit". */
 export function sisaWaktu(jatuhTempo, sekarang = Date.now()) {

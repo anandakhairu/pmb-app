@@ -1,12 +1,8 @@
 import { NextResponse } from "next/server";
 import { kirimPesanAI } from "@/lib/ai/provider";
 import { FAKULTAS_LIST, PRODI, TARIF_RUMPUN } from "@/lib/data-publik";
+import { rupiah } from "@/lib/pendaftaran";
 
-const rupiah = new Intl.NumberFormat("id-ID", {
-  style: "currency",
-  currency: "IDR",
-  maximumFractionDigits: 0,
-});
 
 const PRODI_ALIASES = {
   mesin: "Teknik Mesin",
@@ -247,11 +243,11 @@ function cariJawabanFallback(query) {
       `• **Jenjang:** ${prodiCocok.jenjang}\n` +
       `• **Akreditasi:** ${prodiCocok.akreditasi}\n\n` +
       `Tarif UKT per Semester (Berdasarkan Kategori Penghasilan Keluarga per Tanggungan):\n` +
-      `1. **Golongan 1:** ${rupiah.format(gol1)} / semester\n` +
+      `1. **Golongan 1:** ${rupiah(gol1)} / semester\n` +
       `   *(Penghasilan orang tua per tanggungan di bawah Rp 1.000.000/bulan)*\n` +
-      `2. **Golongan 2:** ${rupiah.format(gol2)} / semester\n` +
+      `2. **Golongan 2:** ${rupiah(gol2)} / semester\n` +
       `   *(Penghasilan orang tua per tanggungan Rp 1.000.000 s.d. Rp 2.500.000/bulan)*\n` +
-      `3. **Golongan 3:** ${rupiah.format(gol3)} / semester\n` +
+      `3. **Golongan 3:** ${rupiah(gol3)} / semester\n` +
       `   *(Penghasilan orang tua per tanggungan di atas Rp 2.500.000/bulan)*\n\n` +
       `💡 **Beasiswa KIP-Kuliah:** Mahasiswa penerima KIP-Kuliah dibebaskan dari biaya UKT (**Rp 0 / Gratis 100%**).\n\n` +
       `Anda juga dapat mencoba fitur Kalkulator Simulasi UKT di beranda utama untuk melihat estimasi pengelompokan biaya kuliah Anda secara otomatis.`
@@ -264,7 +260,7 @@ function cariJawabanFallback(query) {
       `• **Fakultas:** ${prodiCocok.fakultas}\n` +
       `• **Jenjang:** ${prodiCocok.jenjang}\n` +
       `• **Akreditasi:** ${prodiCocok.akreditasi}\n` +
-      `• **Tarif UKT:** ${rupiah.format(prodiCocok.ukt[0])} s.d. ${rupiah.format(prodiCocok.ukt[2])} / semester\n\n` +
+      `• **Tarif UKT:** ${rupiah(prodiCocok.ukt[0])} s.d. ${rupiah(prodiCocok.ukt[2])} / semester\n\n` +
       `Jalur seleksi yang dapat dipilih: **SNBP** (Prestasi rapor), **SNBT** (Tes UTBK), dan **Seleksi Mandiri** (Ujian CBT Kampus).`
     );
   }

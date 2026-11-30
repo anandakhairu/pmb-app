@@ -65,12 +65,12 @@ export const getDataMahasiswa = cache(async (idOrEmail) => {
       }
     }
 
-    // 2. Query ke Prisma CalonMahasiswa
-    const where = target
-      ? (target.includes("@") ? { email: target } : { id: target })
-      : { email: "aulia@example.com" }; // default preview jika belum login sama sekali (sesuai demo dashboard & E2E)
+    // 2. Query ke Prisma CalonMahasiswa (tanpa target sesi -> tidak ada data)
+    if (!target) return null;
 
-    let maba = await prisma.calonMahasiswa.findFirst({
+    const where = target.includes("@") ? { email: target } : { id: target };
+
+    const maba = await prisma.calonMahasiswa.findFirst({
       where,
       include: {
         asalSekolah: true,
@@ -81,20 +81,6 @@ export const getDataMahasiswa = cache(async (idOrEmail) => {
       },
       orderBy: { createdAt: "asc" },
     });
-
-    // Jika tidak ditemukan dan target sebelumnya spesifik, fallback cari pendaftar pertama
-    if (!maba && target) {
-      maba = await prisma.calonMahasiswa.findFirst({
-        include: {
-          asalSekolah: true,
-          formulir: {
-            include: { prodi: true, jalur: true, berkas: true, tagihan: { orderBy: { createdAt: "desc" } } },
-            orderBy: { createdAt: "desc" },
-          },
-        },
-        orderBy: { createdAt: "asc" },
-      });
-    }
 
     if (maba) {
       const f = maba.formulir?.[0] || {

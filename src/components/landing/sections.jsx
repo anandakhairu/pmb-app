@@ -2,8 +2,8 @@ import Link from "next/link";
 import { CalendarDays, Check, Megaphone } from "lucide-react";
 import { GAMBAR, JADWAL, JALUR, PENGUMUMAN, PROFIL } from "@/lib/data-publik";
 import { Foto } from "@/components/landing/foto";
+import { rupiah } from "@/lib/pendaftaran";
 
-const rupiah = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
 const judul = "text-3xl font-extrabold leading-tight tracking-tight text-[#2F4A3B] sm:text-4xl";
 
 /* Profil institusi + galeri kehidupan kampus */
@@ -86,7 +86,7 @@ export function Jalur() {
               </div>
               <div className="md:col-span-3 md:text-right">
                 <p className="text-sm text-neutral-500">Biaya pendaftaran</p>
-                <p className="text-2xl font-extrabold tracking-tight text-neutral-900">{j.biaya === 0 ? "Gratis" : rupiah.format(j.biaya)}</p>
+                <p className="text-2xl font-extrabold tracking-tight text-neutral-900">{j.biaya === 0 ? "Gratis" : rupiah(j.biaya)}</p>
                 {j.status === "TUTUP" ? (
                   <span className="mt-5 inline-block text-xs font-semibold text-neutral-400">
                     Pendaftaran Jalur Ini Sudah Berakhir

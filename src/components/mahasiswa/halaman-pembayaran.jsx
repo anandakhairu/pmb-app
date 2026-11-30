@@ -24,12 +24,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { bayarTagihanPendaftaranAction } from "@/lib/server/actions";
 import { cn } from "@/lib/utils";
+import { rupiah } from "@/lib/pendaftaran";
 
-const rupiah = new Intl.NumberFormat("id-ID", {
-  style: "currency",
-  currency: "IDR",
-  maximumFractionDigits: 0,
-});
 
 const METODE_BANK = [
   {
@@ -157,7 +153,7 @@ export function HalamanPembayaran({ formulir, tagihan }) {
             </div>
             <p className="mt-1 text-sm text-amber-800">
               Selesaikan pembayaran biaya pendaftaran sebesar{" "}
-              <strong>{rupiah.format(nominalBiaya)}</strong> untuk mengaktifkan pengunggahan berkas dokumen dan pendaftaran resmi.
+              <strong>{rupiah(nominalBiaya)}</strong> untuk mengaktifkan pengunggahan berkas dokumen dan pendaftaran resmi.
             </p>
           </div>
         </div>
@@ -202,7 +198,7 @@ export function HalamanPembayaran({ formulir, tagihan }) {
           <div className="rounded-xl border border-emerald-100 bg-emerald-50/60 p-4">
             <span className="text-xs text-emerald-700">Total yang Harus Dibayar</span>
             <p className="mt-1 text-xl font-extrabold text-emerald-900">
-              {rupiah.format(nominalBiaya)}
+              {rupiah(nominalBiaya)}
             </p>
           </div>
         </div>

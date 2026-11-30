@@ -28,12 +28,8 @@ import {
 } from "@/components/ui/select";
 import { simpanPilihanJalurProdiAction } from "@/lib/server/actions";
 import { cn } from "@/lib/utils";
+import { rupiah } from "@/lib/pendaftaran";
 
-const rupiah = new Intl.NumberFormat("id-ID", {
-  style: "currency",
-  currency: "IDR",
-  maximumFractionDigits: 0,
-});
 
 export function FormPilihanJalurProdi({
   formulir,
@@ -189,7 +185,7 @@ export function FormPilihanJalurProdi({
                         <strong className="text-neutral-900">
                           {Number(jalur.biayaPendaftaran) === 0
                             ? "Gratis"
-                            : rupiah.format(Number(jalur.biayaPendaftaran))}
+                            : rupiah(Number(jalur.biayaPendaftaran))}
                         </strong>
                       </span>
                     </div>
@@ -314,7 +310,7 @@ export function FormPilihanJalurProdi({
                   <div>
                     <span className="text-neutral-500">Biaya Pendaftaran:</span>{" "}
                     <strong className="text-[#4B6E5A] font-bold">
-                      {rupiah.format(Number(jalurTerpilih?.biayaPendaftaran) || 300_000)}
+                      {rupiah(Number(jalurTerpilih?.biayaPendaftaran) || 300_000)}
                     </strong>
                   </div>
                   <div>

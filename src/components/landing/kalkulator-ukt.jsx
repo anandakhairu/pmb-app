@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { FAKULTAS_LIST, PRODI } from "@/lib/data-publik";
+import { rupiah } from "@/lib/pendaftaran";
 
 /* Aturan golongan (mockup, sesuaikan dengan kebijakan kampus):
    penghasilan per tanggungan = penghasilan orang tua / jumlah tanggungan
@@ -44,7 +45,6 @@ const POIN = [
   { icon: HandCoins, judul: "Termasuk KIP-Kuliah", isi: "Aktifkan opsi KIP-K untuk melihat biaya yang ditanggung beasiswa." },
 ];
 
-const rupiah = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
 const juta = (n) => `Rp ${new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 }).format(n / 1_000_000)} juta`;
 
 function hitungGolongan(penghasilan, tanggungan) {
@@ -172,15 +172,15 @@ export function KalkulatorUkt() {
                   <>
                     <p className="text-sm font-medium text-[#4B6E5A]">Estimasi UKT per semester</p>
                     <p className="mt-2 text-4xl font-extrabold tracking-tight text-[#2F4A3B] sm:text-5xl">
-                      {rupiah.format(kip ? 0 : biaya)}
+                      {rupiah(kip ? 0 : biaya)}
                     </p>
                     <p className="mt-3 text-[15px] leading-relaxed text-[#2F4A3B]/80">
                       {kip ? (
-                        <>Ditanggung KIP-Kuliah. Tanpa beasiswa, kamu berada di Golongan {golongan} ({rupiah.format(biaya)}).</>
+                        <>Ditanggung KIP-Kuliah. Tanpa beasiswa, kamu berada di Golongan {golongan} ({rupiah(biaya)}).</>
                       ) : (
                         <>
                           Golongan {golongan} untuk <span className="font-semibold">{prodiTerpilih.nama}</span>, {prodiTerpilih.fakultas}.
-                          Penghasilan per tanggungan sekitar {rupiah.format(Math.round(Number(penghasilan) / t))}.
+                          Penghasilan per tanggungan sekitar {rupiah(Math.round(Number(penghasilan) / t))}.
                         </>
                       )}
                     </p>
@@ -194,7 +194,7 @@ export function KalkulatorUkt() {
                           >
                             <p className="text-sm font-bold">Golongan {g}</p>
                             <p className={aktif ? "mt-0.5 text-xs text-white/80" : "mt-0.5 text-xs"}>{rentang[g - 1]}</p>
-                            <p className="mt-2 text-sm font-semibold">{rupiah.format(prodiTerpilih.ukt[g - 1])}</p>
+                            <p className="mt-2 text-sm font-semibold">{rupiah(prodiTerpilih.ukt[g - 1])}</p>
                           </li>
                         );
                       })}

@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // OCR DOKUMEN VIA GLM VISION
 // Ekstraksi teks dari KTP, rapor, ijazah, dan slip penghasilan.
 // Kegagalan ekstraksi tidak boleh menggagalkan unggahan: selalu return null.
