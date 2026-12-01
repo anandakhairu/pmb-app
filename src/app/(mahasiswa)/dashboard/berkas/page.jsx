@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowRight, CreditCard, Lock } from "lucide-react";
 import { UnggahBerkas } from "@/components/mahasiswa/unggah-berkas";
 import { gabungkanBerkas, getDataMahasiswa } from "@/lib/data-mahasiswa";
@@ -22,21 +23,21 @@ export default function BerkasPage() {
 }
 
 async function KontenBerkas() {
-  const { formulir, berkas, tagihan } = await getDataMahasiswa();
+  const data = await getDataMahasiswa();
+  if (!data) redirect("/login");
+  const { formulir, berkas, tagihan } = data;
   const tagihanPendaftaran = tagihan?.[0] || null;
 
-  // Gate pembayaran: Jika status DRAFT dan tagihan belum lunas, pendaftar harus bayar dulu
+  // Gate pembayaran: Jika status DRAFT, jalur berbayar, dan tagihan belum lunas, pendaftar harus bayar dulu
+  const butuhBiaya = Number(formulir.jalur?.biayaPendaftaran || 0) > 0;
   const isLunas = tagihanPendaftaran?.status === "LUNAS";
-  const butuhBayar =
-    formulir.statusBerkas === "DRAFT" &&
-    !isLunas &&
-    formulir.langkahTerakhir < 4;
+  const butuhBayar = formulir.statusBerkas === "DRAFT" && butuhBiaya && !isLunas;
 
   return (
     <div>
       <header className="mb-8">
         <div className="inline-flex items-center gap-2 rounded-full bg-[#4B6E5A]/10 px-3 py-1 text-xs font-bold text-[#2F4A3B]">
-          Langkah 5 dari 5
+          Langkah 4 dari 5
         </div>
         <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-[#2F4A3B]">Unggah berkas</h1>
         <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-neutral-600">

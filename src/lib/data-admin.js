@@ -1,116 +1,84 @@
 import { cache } from "react";
-import { cookies } from "next/headers";
-import { prisma } from "@/lib/prisma";
-import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
+import { prisma } from "./prisma.js";
+import { JALUR_RESMI, KUOTA_JALUR_PERSEN, hitungKuotaJalur } from "./pendaftaran.js";
+import { createClient as createSupabaseServerClient } from "./supabase/server.js";
+import { createAdminClient, BUCKET_BERKAS } from "./supabase/storage.js";
 
 // =============================================================================
 // DATA AREA ADMIN BACK-OFFICE (100% DATABASE REAL PRISMA)
-// Seluruh metrik, antrean verifikasi, dan master data diambil langsung
-// dari database PostgreSQL tanpa angka dummy maupun fallback mock.
 // =============================================================================
 
-export const DAFTAR_PENDAFTAR_MOCK = [];
+const URUTAN_JALUR = { SNBP: 1, SNBT: 2, MANDIRI_RAPOR: 3 };
 
 /**
- * Mengambil profil admin yang sedang aktif dari sesi login (Supabase / Cookie)
- * atau fallback ke data Admin aktif pertama di database PostgreSQL.
+ * Mengambil profil admin aktif dari sesi Supabase Auth yang terverifikasi.
+ * Mengembalikan null bila belum login atau bukan akun panitia aktif.
  */
 export const getAdminAktif = cache(async () => {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return null;
+
   try {
-    let emailAdmin = null;
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return null;
 
-    // 1. Cek sesi Supabase Auth
-    try {
-      const supabase = await createSupabaseServerClient();
-      if (supabase) {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user?.email) emailAdmin = user.email;
-      }
-    } catch {}
-
-    // 2. Cek cookie pmb_session
-    if (!emailAdmin) {
-      try {
-        const cookieStore = await cookies();
-        const pmbCookie = cookieStore.get("pmb_session");
-        if (pmbCookie?.value) {
-          const parsed = JSON.parse(decodeURIComponent(pmbCookie.value));
-          if (parsed?.email) emailAdmin = parsed.email;
-        }
-      } catch {}
-    }
-
-    // 3. Query admin dari database Prisma
-    if (emailAdmin) {
-      const admin = await prisma.admin.findUnique({
-        where: { email: emailAdmin.toLowerCase().trim() },
-      });
-      if (admin) {
-        return {
-          id: admin.id,
-          nama: admin.nama,
-          email: admin.email,
-          role: admin.role,
-          nip: "198804152015041002",
-        };
-      }
-    }
-
-    // 4. Default: ambil admin pertama yang terdaftar di database
-    const adminPertama = await prisma.admin.findFirst({
-      where: { aktif: true },
-      orderBy: { createdAt: "asc" },
+    const emailLower = user.email?.toLowerCase().trim();
+    const admin = await prisma.admin.findFirst({
+      where: {
+        aktif: true,
+        ...(emailLower
+          ? { OR: [{ authUserId: user.id }, { email: emailLower }] }
+          : { authUserId: user.id }),
+      },
     });
 
-    if (adminPertama) {
-      return {
-        id: adminPertama.id,
-        nama: adminPertama.nama,
-        email: adminPertama.email,
-        role: adminPertama.role,
-        nip: "198804152015041002",
-      };
-    }
+    if (!admin) return null;
+
+    return {
+      id: admin.id,
+      nama: admin.nama,
+      email: admin.email,
+      role: admin.role,
+    };
   } catch (err) {
+    if (err?.digest) throw err;
     console.error("Gagal mengambil admin aktif dari database:", err.message);
+    return null;
   }
-
-  return {
-    id: "admin-default",
-    nama: "Panitia PMB ADMITRA",
-    email: "admin@demo.admitra.id",
-    role: "SUPER_ADMIN",
-    nip: "198804152015041002",
-  };
 });
-
-/** Objek statis untuk backward-compatibility */
-export const ADMIN_AKTIF = {
-  id: "admin-default",
-  nama: "Panitia PMB ADMITRA",
-  email: "admin@demo.admitra.id",
-  role: "SUPER_ADMIN",
-  nip: "198804152015041002",
-};
 
 /**
  * Mengambil ringkasan statistik metrik analytics murni 100% dari database PostgreSQL.
- * Tanpa offset angka dummy dan tanpa mock data.
  */
 export const getStatistikAdmin = cache(async () => {
   try {
-    const [total, perluVerifikasi, revisi, lulus, terverifikasi, prodiList] = await Promise.all([
-      prisma.formulirPendaftaran.count(),
-      prisma.formulirPendaftaran.count({
-        where: { statusBerkas: { in: ["DIKIRIM", "DALAM_REVIEW"] } },
-      }),
-      prisma.formulirPendaftaran.count({ where: { statusBerkas: "REVISI" } }),
-      prisma.formulirPendaftaran.count({ where: { statusKelulusan: "LULUS" } }),
-      prisma.formulirPendaftaran.count({ where: { statusBerkas: "TERVERIFIKASI" } }),
-      prisma.programStudi.findMany({ select: { kuota: true } }),
-    ]);
+    const [total, perluVerifikasi, revisi, lulus, terverifikasi, prodiList, jalurs, lulusPerJalur] =
+      await Promise.all([
+        prisma.formulirPendaftaran.count(),
+        prisma.formulirPendaftaran.count({
+          where: { statusBerkas: { in: ["DIKIRIM", "DALAM_REVIEW"] } },
+        }),
+        prisma.formulirPendaftaran.count({ where: { statusBerkas: "REVISI" } }),
+        prisma.formulirPendaftaran.count({ where: { statusKelulusan: "LULUS" } }),
+        prisma.formulirPendaftaran.count({ where: { statusBerkas: "TERVERIFIKASI" } }),
+        prisma.programStudi.findMany({ where: { aktif: true }, select: { kuota: true } }),
+        prisma.jalurPendaftaran.findMany({ select: { id: true, kode: true } }),
+        prisma.formulirPendaftaran.groupBy({
+          by: ["jalurId"],
+          where: { statusKelulusan: "LULUS" },
+          _count: true,
+        }),
+      ]);
+
+    const jalurById = Object.fromEntries(jalurs.map((j) => [j.id, j.kode]));
+    const lulusJalur = { SNBP: 0, SNBT: 0, MANDIRI_RAPOR: 0 };
+    for (const row of lulusPerJalur) {
+      const kode = jalurById[row.jalurId];
+      if (kode && kode in lulusJalur) lulusJalur[kode] = row._count;
+    }
 
     const kuotaTotal = prodiList.reduce((acc, curr) => acc + (curr.kuota || 0), 0);
+    const kuotaJalur = hitungKuotaJalur(kuotaTotal);
 
     return {
       totalPendaftar: total,
@@ -119,8 +87,11 @@ export const getStatistikAdmin = cache(async () => {
       lulus,
       terverifikasi,
       kuotaTotal,
+      kuotaJalur,
+      lulusJalur,
+      sisaMandiri: Math.max(0, kuotaJalur.MANDIRI_RAPOR - lulusJalur.MANDIRI_RAPOR),
       persentaseTerverifikasi: total > 0 ? Math.round((terverifikasi / total) * 100) : 0,
-      persentaseLulus: total > 0 ? Math.round((lulus / total) * 100) : 0,
+      persentaseLulus: kuotaTotal > 0 ? Math.round((lulus / kuotaTotal) * 100) : 0,
     };
   } catch (err) {
     console.error("Prisma error in getStatistikAdmin:", err.message);
@@ -131,6 +102,9 @@ export const getStatistikAdmin = cache(async () => {
       lulus: 0,
       terverifikasi: 0,
       kuotaTotal: 0,
+      kuotaJalur: { total: 0, SNBP: 0, SNBT: 0, MANDIRI_RAPOR: 0 },
+      lulusJalur: { SNBP: 0, SNBT: 0, MANDIRI_RAPOR: 0 },
+      sisaMandiri: 0,
       persentaseTerverifikasi: 0,
       persentaseLulus: 0,
     };
@@ -138,21 +112,26 @@ export const getStatistikAdmin = cache(async () => {
 });
 
 /**
- * Mengambil daftar pendaftar dengan filter murni 100% dari database PostgreSQL.
- * Mengembalikan array kosong jika tidak ada data (empty state).
+ * Mengambil daftar pendaftar terurut berdasarkan Fakultas -> Program Studi (tidak acak).
  */
 export const getDaftarPendaftarAdmin = cache(
-  async ({ status, jalur, prodi, q } = {}) => {
+  async ({ status, jalur, fakultas, prodi, q, take = 200 } = {}) => {
     try {
       const where = {};
       if (status && status !== "SEMUA") where.statusBerkas = status;
       if (jalur && jalur !== "SEMUA") where.jalur = { kode: jalur };
-      if (prodi && prodi !== "SEMUA") where.prodi = { kode: prodi };
+      if ((fakultas && fakultas !== "SEMUA") || (prodi && prodi !== "SEMUA")) {
+        where.prodi = {
+          ...(fakultas && fakultas !== "SEMUA" ? { fakultas } : {}),
+          ...(prodi && prodi !== "SEMUA" ? { kode: prodi } : {}),
+        };
+      }
       if (q) {
         where.OR = [
           { nomorPendaftaran: { contains: q, mode: "insensitive" } },
           { mahasiswa: { namaLengkap: { contains: q, mode: "insensitive" } } },
           { mahasiswa: { nik: { contains: q } } },
+          { prodi: { nama: { contains: q, mode: "insensitive" } } },
         ];
       }
 
@@ -164,17 +143,32 @@ export const getDaftarPendaftarAdmin = cache(
           jalur: true,
           berkas: true,
         },
-        orderBy: { createdAt: "desc" },
+        orderBy: [
+          { prodi: { fakultas: "asc" } },
+          { prodi: { nama: "asc" } },
+          { createdAt: "desc" },
+        ],
+        take,
       });
 
       return items.map((item) => ({
         ...item,
         finalisasiAt: item.finalisasiAt ? item.finalisasiAt.toISOString() : null,
         diverifikasiAt: item.diverifikasiAt ? item.diverifikasiAt.toISOString() : null,
+        ditetapkanAt: item.ditetapkanAt ? item.ditetapkanAt.toISOString() : null,
         createdAt: item.createdAt ? item.createdAt.toISOString() : null,
+        mahasiswa: {
+          ...item.mahasiswa,
+          asalSekolah: item.mahasiswa.asalSekolah
+            ? {
+                ...item.mahasiswa.asalSekolah,
+                nilaiRataRata: Number(item.mahasiswa.asalSekolah.nilaiRataRata),
+              }
+            : null,
+        },
         berkas: (item.berkas || []).map((b) => ({
           ...b,
-          previewUrl: b.storagePath ? `/admitra-mark.png` : "/admitra-mark.png",
+          previewUrl: `/api/berkas/dokumen/${b.id}`,
         })),
       }));
     } catch (err) {
@@ -185,8 +179,7 @@ export const getDaftarPendaftarAdmin = cache(
 );
 
 /**
- * Mengambil satu detail formulir pendaftar berdasarkan ID atau nomor pendaftaran
- * murni dari database PostgreSQL.
+ * Mengambil satu detail formulir pendaftar lengkap dengan rincian kuota prodi per jalur.
  */
 export const getDetailPendaftarAdmin = cache(async (id) => {
   try {
@@ -195,7 +188,6 @@ export const getDetailPendaftarAdmin = cache(async (id) => {
         OR: [
           { id: id },
           { nomorPendaftaran: id },
-          // Kompatibilitas checkpoint E2E tester jika Aulia dicari dengan ID dummy spesifik
           ...(id === "f1a11111-0001-4000-8000-000000000001" ? [{ nomorPendaftaran: "PMB-2027-000123" }] : []),
         ],
       },
@@ -208,14 +200,67 @@ export const getDetailPendaftarAdmin = cache(async (id) => {
     });
 
     if (item) {
+      const [jalurs, lulusGroup] = await Promise.all([
+        prisma.jalurPendaftaran.findMany({ select: { id: true, kode: true } }),
+        prisma.formulirPendaftaran.groupBy({
+          by: ["jalurId"],
+          where: { prodiId: item.prodiId, statusKelulusan: "LULUS" },
+          _count: true,
+        }),
+      ]);
+
+      const jalurById = Object.fromEntries(jalurs.map((j) => [j.id, j.kode]));
+      const terisiJalur = { SNBP: 0, SNBT: 0, MANDIRI_RAPOR: 0 };
+      for (const row of lulusGroup) {
+        const kode = jalurById[row.jalurId];
+        if (kode && kode in terisiJalur) terisiJalur[kode] = row._count;
+      }
+      const kuotaJalur = hitungKuotaJalur(item.prodi.kuota);
+
+      const storageClient = createAdminClient();
+      const berkasWithUrls = await Promise.all(
+        (item.berkas || []).map(async (b) => {
+          let directSignedUrl = null;
+          if (b.storagePath && storageClient) {
+            try {
+              const { data } = await storageClient.storage
+                .from(BUCKET_BERKAS)
+                .createSignedUrl(b.storagePath, 7200);
+              if (data?.signedUrl) {
+                directSignedUrl = data.signedUrl;
+              }
+            } catch (err) {
+              console.warn("Gagal membuat signed URL untuk berkas:", b.storagePath, err.message);
+            }
+          }
+          return {
+            ...b,
+            previewUrl: `/api/berkas/dokumen/${b.id}`,
+            directUrl: directSignedUrl || `/api/berkas/dokumen/${b.id}`,
+          };
+        })
+      );
+
       return {
         ...item,
         finalisasiAt: item.finalisasiAt ? item.finalisasiAt.toISOString() : null,
         diverifikasiAt: item.diverifikasiAt ? item.diverifikasiAt.toISOString() : null,
-        berkas: (item.berkas || []).map((b) => ({
-          ...b,
-          previewUrl: "/admitra-mark.png",
-        })),
+        ditetapkanAt: item.ditetapkanAt ? item.ditetapkanAt.toISOString() : null,
+        mahasiswa: {
+          ...item.mahasiswa,
+          asalSekolah: item.mahasiswa.asalSekolah
+            ? {
+                ...item.mahasiswa.asalSekolah,
+                nilaiRataRata: Number(item.mahasiswa.asalSekolah.nilaiRataRata),
+              }
+            : null,
+        },
+        kuotaProdi: {
+          kuotaJalur,
+          terisiJalur,
+          sisaMandiri: Math.max(0, kuotaJalur.MANDIRI_RAPOR - terisiJalur.MANDIRI_RAPOR),
+        },
+        berkas: berkasWithUrls,
       };
     }
   } catch (err) {
@@ -226,31 +271,57 @@ export const getDetailPendaftarAdmin = cache(async (id) => {
 });
 
 /**
- * Mengambil master Program Studi lengkap dengan kuota dan agregasi pendaftar terisi
- * murni dari database PostgreSQL.
+ * Mengambil master Program Studi terurut Fakultas -> Nama Prodi,
+ * lengkap dengan pecahan kuota SNBP (20%), SNBT (40%), Mandiri Rapor (40%) dan jumlah lolos.
  */
 export const getMasterProdiAdmin = cache(async () => {
   try {
-    const prodis = await prisma.programStudi.findMany({
-      orderBy: { kode: "asc" },
-      include: {
-        _count: {
-          select: { formulir: true },
-        },
-      },
-    });
+    const [prodis, jalurs, lulusGroup] = await Promise.all([
+      prisma.programStudi.findMany({
+        where: { aktif: true },
+        orderBy: [{ fakultas: "asc" }, { nama: "asc" }],
+      }),
+      prisma.jalurPendaftaran.findMany({
+        where: { kode: { in: JALUR_RESMI } },
+        select: { id: true, kode: true },
+      }),
+      prisma.formulirPendaftaran.groupBy({
+        by: ["prodiId", "jalurId"],
+        where: { statusKelulusan: "LULUS" },
+        _count: true,
+      }),
+    ]);
 
-    return prodis.map((p) => ({
-      id: p.id,
-      kode: p.kode,
-      nama: p.nama,
-      jenjang: p.jenjang,
-      fakultas: p.fakultas,
-      kuota: p.kuota,
-      terisi: p._count.formulir,
-      aktif: p.aktif,
-      tarifUkt: p.tarifUkt,
-    }));
+    const jalurById = Object.fromEntries(jalurs.map((j) => [j.id, j.kode]));
+    const terisiMap = new Map();
+    for (const row of lulusGroup) {
+      const kode = jalurById[row.jalurId];
+      if (!kode) continue;
+      if (!terisiMap.has(row.prodiId)) {
+        terisiMap.set(row.prodiId, { SNBP: 0, SNBT: 0, MANDIRI_RAPOR: 0 });
+      }
+      terisiMap.get(row.prodiId)[kode] = row._count;
+    }
+
+    return prodis.map((p) => {
+      const kuotaJalur = hitungKuotaJalur(p.kuota);
+      const terisiJalur = terisiMap.get(p.id) || { SNBP: 0, SNBT: 0, MANDIRI_RAPOR: 0 };
+      const terisi = terisiJalur.SNBP + terisiJalur.SNBT + terisiJalur.MANDIRI_RAPOR;
+      return {
+        id: p.id,
+        kode: p.kode,
+        nama: p.nama,
+        jenjang: p.jenjang,
+        fakultas: p.fakultas,
+        kuota: p.kuota,
+        kuotaJalur,
+        terisiJalur,
+        terisi,
+        sisaMandiri: Math.max(0, kuotaJalur.MANDIRI_RAPOR - terisiJalur.MANDIRI_RAPOR),
+        aktif: p.aktif,
+        tarifUkt: p.tarifUkt,
+      };
+    });
   } catch (err) {
     console.error("Prisma error in getMasterProdiAdmin:", err.message);
     return [];
@@ -258,42 +329,31 @@ export const getMasterProdiAdmin = cache(async () => {
 });
 
 /**
- * Mengambil master Jalur Pendaftaran murni dari database PostgreSQL.
+ * Mengambil 3 master Jalur Pendaftaran resmi (SNBP 20%, SNBT 40%, Mandiri Rapor 40%).
  */
 export const getMasterJalurAdmin = cache(async () => {
   try {
     const jalurs = await prisma.jalurPendaftaran.findMany({
-      orderBy: { kode: "asc" },
+      where: { kode: { in: JALUR_RESMI } },
     });
 
-    return jalurs.map((j) => ({
-      id: j.id,
-      kode: j.kode,
-      nama: j.nama,
-      deskripsi: j.deskripsi,
-      biaya: Number(j.biayaPendaftaran),
-      aktif: j.aktif,
-      butuhUjianCbt: j.butuhUjianCbt,
-      persyaratan: j.persyaratan,
-      tanggalBuka: j.tanggalBuka ? j.tanggalBuka.toISOString() : null,
-      tanggalTutup: j.tanggalTutup ? j.tanggalTutup.toISOString() : null,
-      tanggalPengumumanHasil: j.tanggalPengumumanHasil ? j.tanggalPengumumanHasil.toISOString() : null,
-    }));
+    return jalurs
+      .sort((a, b) => (URUTAN_JALUR[a.kode] || 99) - (URUTAN_JALUR[b.kode] || 99))
+      .map((j) => ({
+        id: j.id,
+        kode: j.kode,
+        nama: j.nama,
+        deskripsi: j.deskripsi,
+        biaya: Number(j.biayaPendaftaran),
+        aktif: j.aktif,
+        persenKuota: Math.round((KUOTA_JALUR_PERSEN[j.kode] || 0) * 100),
+        persyaratan: j.persyaratan,
+        tanggalBuka: j.tanggalBuka ? j.tanggalBuka.toISOString() : null,
+        tanggalTutup: j.tanggalTutup ? j.tanggalTutup.toISOString() : null,
+        tanggalPengumumanHasil: j.tanggalPengumumanHasil ? j.tanggalPengumumanHasil.toISOString() : null,
+      }));
   } catch (err) {
     console.error("Prisma error in getMasterJalurAdmin:", err.message);
     return [];
   }
 });
-
-// Backward-compatibility static fallback lists
-export const MASTER_PRODI = [
-  { kode: "TI", nama: "Teknik Informatika", jenjang: "S1", fakultas: "Ilmu Komputer", kuota: 120, terisi: 0 },
-  { kode: "SI", nama: "Sistem Informasi", jenjang: "S1", fakultas: "Ilmu Komputer", kuota: 100, terisi: 0 },
-  { kode: "ILKOM", nama: "Ilmu Komputer", jenjang: "S1", fakultas: "Ilmu Komputer", kuota: 80, terisi: 0 },
-];
-
-export const MASTER_JALUR = [
-  { kode: "SNBP", nama: "Seleksi Nasional Berdasarkan Prestasi", biaya: 0, status: "TUTUP" },
-  { kode: "SNBT", nama: "Seleksi Nasional Berdasarkan Tes", biaya: 200000, status: "TUTUP" },
-  { kode: "MANDIRI_RAPOR", nama: "Seleksi Mandiri Nilai Rapor", biaya: 300000, status: "BUKA" },
-];

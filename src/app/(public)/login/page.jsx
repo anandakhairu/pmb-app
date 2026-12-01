@@ -1,12 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { z } from "zod";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createClient } from "@/lib/supabase/client";
@@ -19,8 +17,6 @@ import {
   labelClass,
 } from "@/components/auth/auth-shell";
 
-// Validasi lapis 1 (UI). Skema yang sama nanti dipindah ke src/validations/auth.js
-// supaya bisa dipakai juga oleh API Route (lapis 2).
 const loginSchema = z.object({
   email: z
     .string()
@@ -31,69 +27,49 @@ const loginSchema = z.object({
 });
 
 export default function LoginPage() {
-  const router = useRouter();
   const [emailVal, setEmailVal] = useState("");
   const [passwordVal, setPasswordVal] = useState("");
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState(null);
-  const [remember, setRemember] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  function pasangKredensial(email, password) {
-    setEmailVal(email);
-    setPasswordVal(password);
-    setErrors({});
-    setFormError(null);
-  }
-
-  async function masukCepat(email, password) {
-    setEmailVal(email);
-    setPasswordVal(password);
+  async function prosesMasuk(email, password) {
     setErrors({});
     setFormError(null);
     setLoading(true);
 
     let target = null;
     try {
-      const emailLower = email.toLowerCase();
-      const isAdmin = emailLower.includes("admin") || emailLower.includes("panitia");
-
       const supabase = createClient();
-      if (supabase) {
-        const { error: authErr } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
-        if (authErr) {
-          console.warn("Supabase Auth sign-in failed, proceeding with session sync:", authErr.message);
-        }
+      if (!supabase) {
+        throw new Error("Konfigurasi autentikasi Supabase belum tersedia.");
       }
 
-      const profil = await ambilProfilPenggunaAction(email);
-      const userPayload = {
-        email,
-        nama: profil?.nama || email.split("@")[0],
-        role: profil?.role || (isAdmin ? "ADMIN" : "PENDAFTAR"),
-      };
-
-      if (typeof window !== "undefined") {
-        try {
-          localStorage.setItem("pmb_session", JSON.stringify(userPayload));
-          window.dispatchEvent(new Event("pmb_session_event"));
-        } catch {}
+      const { error: authErr } = await supabase.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password,
+      });
+      if (authErr) {
+        throw new Error(authErr.message || "Email atau kata sandi tidak sesuai.");
       }
-      document.cookie = `pmb_session=${encodeURIComponent(JSON.stringify(userPayload))}; path=/; max-age=604800; SameSite=Lax`;
-      target = isAdmin ? "/admin" : "/dashboard";
+
+      const profil = await ambilProfilPenggunaAction();
+      target = profil?.role === "ADMIN" ? "/admin" : "/dashboard";
     } catch (err) {
-      setFormError(err.message || "Gagal masuk portal.");
+      setFormError(err.message || "Gagal memproses login. Silakan periksa kembali.");
     } finally {
       setLoading(false);
     }
 
     if (target) {
-      router.push(target);
-      router.refresh();
+      window.location.href = target;
     }
+  }
+
+  async function masukCepat(email, password) {
+    setEmailVal(email);
+    setPasswordVal(password);
+    await prosesMasuk(email, password);
   }
 
   async function onSubmit(e) {
@@ -115,51 +91,7 @@ export default function LoginPage() {
       return;
     }
 
-    setErrors({});
-    setFormError(null);
-    setLoading(true);
-
-    let target = null;
-    try {
-      const emailLower = parsed.data.email.toLowerCase();
-      const isAdmin = emailLower.includes("admin") || emailLower.includes("panitia");
-
-      const supabase = createClient();
-      if (supabase) {
-        const { error: authErr } = await supabase.auth.signInWithPassword({
-          email: parsed.data.email,
-          password: parsed.data.password,
-        });
-        if (authErr) {
-          throw new Error(authErr.message || "Email atau kata sandi tidak sesuai.");
-        }
-      }
-
-      const profil = await ambilProfilPenggunaAction(parsed.data.email);
-      const userPayload = {
-        email: parsed.data.email,
-        nama: profil?.nama || parsed.data.email.split("@")[0],
-        role: profil?.role || (isAdmin ? "ADMIN" : "PENDAFTAR"),
-      };
-
-      if (typeof window !== "undefined") {
-        try {
-          localStorage.setItem("pmb_session", JSON.stringify(userPayload));
-          window.dispatchEvent(new Event("pmb_session_event"));
-        } catch {}
-      }
-      document.cookie = `pmb_session=${encodeURIComponent(JSON.stringify(userPayload))}; path=/; max-age=604800; SameSite=Lax`;
-      target = isAdmin ? "/admin" : "/dashboard";
-    } catch (err) {
-      setFormError(err.message || "Gagal memproses login. Silakan periksa kembali.");
-    } finally {
-      setLoading(false);
-    }
-
-    if (target) {
-      router.push(target);
-      router.refresh();
-    }
+    await prosesMasuk(parsed.data.email, parsed.data.password);
   }
 
   return (
@@ -177,63 +109,70 @@ export default function LoginPage() {
         </Link>
       </p>
 
-      {/* KOTAK AKUN UJI COBA (CEPAT) */}
-      <div className="mt-6 rounded-2xl border border-[#4B6E5A]/25 bg-[#4B6E5A]/5 p-4">
-        <div className="flex items-center justify-between pb-2 border-b border-[#4B6E5A]/15">
-          <p className="text-xs font-bold text-[#2F4A3B]">
-            Akun Cepat untuk Uji Coba:
-          </p>
-          <span className="text-[10px] font-semibold text-[#4B6E5A] bg-white px-2 py-0.5 rounded-full border border-[#4B6E5A]/20">
-            1-Klik Masuk
-          </span>
+      {/* KOTAK AKUN UJI COBA (HANYA MODE DEVELOPMENT) */}
+      {process.env.NODE_ENV !== "production" && (
+        <div className="mt-6 rounded-2xl border border-[#4B6E5A]/25 bg-[#4B6E5A]/5 p-4">
+          <div className="flex items-center justify-between pb-2 border-b border-[#4B6E5A]/15">
+            <p className="text-xs font-bold text-[#2F4A3B]">
+              Akun Cepat untuk Uji Coba (Dev):
+            </p>
+            <span className="text-[10px] font-semibold text-[#4B6E5A] bg-white px-2 py-0.5 rounded-full border border-[#4B6E5A]/20">
+              1-Klik Masuk
+            </span>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => masukCepat("nadia.putri@demo.admitra.id", "Maba12345")}
+              className="group rounded-xl border border-neutral-200 bg-white p-2.5 text-left transition-all hover:border-[#4B6E5A] hover:bg-[#4B6E5A]/5 focus-visible:outline-[#4B6E5A]"
+            >
+              <div className="flex items-center justify-between">
+                <p className="font-bold text-neutral-900 group-hover:text-[#4B6E5A]">Nadia (Draft)</p>
+                <span className="text-[10px] text-neutral-600 bg-neutral-100 px-1.5 py-0.5 rounded font-medium">Draft</span>
+              </div>
+              <p className="text-[11px] text-neutral-500 font-mono mt-0.5 truncate">nadia.putri@...</p>
+            </button>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => masukCepat("aulia@example.com", "Maba12345")}
+              className="group rounded-xl border border-neutral-200 bg-white p-2.5 text-left transition-all hover:border-[#4B6E5A] hover:bg-[#4B6E5A]/5 focus-visible:outline-[#4B6E5A]"
+            >
+              <div className="flex items-center justify-between">
+                <p className="font-bold text-neutral-900 group-hover:text-[#4B6E5A]">Aulia (Revisi)</p>
+                <span className="text-[10px] text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded font-bold">Revisi</span>
+              </div>
+              <p className="text-[11px] text-neutral-500 font-mono mt-0.5 truncate">aulia@example...</p>
+            </button>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => masukCepat("anindya.kirana@demo.admitra.id", "Maba12345")}
+              className="group rounded-xl border border-neutral-200 bg-white p-2.5 text-left transition-all hover:border-[#4B6E5A] hover:bg-[#4B6E5A]/5 focus-visible:outline-[#4B6E5A]"
+            >
+              <div className="flex items-center justify-between">
+                <p className="font-bold text-neutral-900 group-hover:text-[#4B6E5A]">Anindya (Lulus)</p>
+                <span className="text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-bold">Lulus</span>
+              </div>
+              <p className="text-[11px] text-neutral-500 font-mono mt-0.5 truncate">anindya.kirana@...</p>
+            </button>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => masukCepat("admin@demo.admitra.id", "Admin12345")}
+              className="group rounded-xl border border-neutral-200 bg-white p-2.5 text-left transition-all hover:border-[#4B6E5A] hover:bg-[#4B6E5A]/5 focus-visible:outline-[#4B6E5A]"
+            >
+              <div className="flex items-center justify-between">
+                <p className="font-bold text-neutral-900 group-hover:text-[#4B6E5A]">Admin Panitia</p>
+                <span className="text-[10px] text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded font-bold">Admin</span>
+              </div>
+              <p className="text-[11px] text-neutral-500 font-mono mt-0.5 truncate">admin@demo...</p>
+            </button>
+          </div>
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-          <button
-            type="button"
-            onClick={() => masukCepat("nadia.putri@demo.admitra.id", "Maba12345")}
-            className="group rounded-xl border border-neutral-200 bg-white p-2.5 text-left transition-all hover:border-[#4B6E5A] hover:bg-[#4B6E5A]/5 focus-visible:outline-[#4B6E5A]"
-          >
-            <div className="flex items-center justify-between">
-              <p className="font-bold text-neutral-900 group-hover:text-[#4B6E5A]">🎓 Nadia (Draft)</p>
-              <span className="text-[10px] text-neutral-600 bg-neutral-100 px-1.5 py-0.5 rounded font-medium">Draft</span>
-            </div>
-            <p className="text-[11px] text-neutral-500 font-mono mt-0.5 truncate">nadia.putri@...</p>
-          </button>
-          <button
-            type="button"
-            onClick={() => masukCepat("dimas.ardiansyah@demo.admitra.id", "Maba12345")}
-            className="group rounded-xl border border-neutral-200 bg-white p-2.5 text-left transition-all hover:border-[#4B6E5A] hover:bg-[#4B6E5A]/5 focus-visible:outline-[#4B6E5A]"
-          >
-            <div className="flex items-center justify-between">
-              <p className="font-bold text-neutral-900 group-hover:text-[#4B6E5A]">📄 Dimas (Revisi)</p>
-              <span className="text-[10px] text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded font-bold">Revisi</span>
-            </div>
-            <p className="text-[11px] text-neutral-500 font-mono mt-0.5 truncate">dimas.ardiansyah@...</p>
-          </button>
-          <button
-            type="button"
-            onClick={() => masukCepat("anindya.kirana@demo.admitra.id", "Maba12345")}
-            className="group rounded-xl border border-neutral-200 bg-white p-2.5 text-left transition-all hover:border-[#4B6E5A] hover:bg-[#4B6E5A]/5 focus-visible:outline-[#4B6E5A]"
-          >
-            <div className="flex items-center justify-between">
-              <p className="font-bold text-neutral-900 group-hover:text-[#4B6E5A]">🏆 Anindya (Lulus)</p>
-              <span className="text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-bold">Lulus</span>
-            </div>
-            <p className="text-[11px] text-neutral-500 font-mono mt-0.5 truncate">anindya.kirana@...</p>
-          </button>
-          <button
-            type="button"
-            onClick={() => masukCepat("admin@demo.admitra.id", "Admin12345")}
-            className="group rounded-xl border border-neutral-200 bg-white p-2.5 text-left transition-all hover:border-[#4B6E5A] hover:bg-[#4B6E5A]/5 focus-visible:outline-[#4B6E5A]"
-          >
-            <div className="flex items-center justify-between">
-              <p className="font-bold text-neutral-900 group-hover:text-[#4B6E5A]">🛡️ Admin Panitia</p>
-              <span className="text-[10px] text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded font-bold">Admin</span>
-            </div>
-            <p className="text-[11px] text-neutral-500 font-mono mt-0.5 truncate">admin@demo...</p>
-          </button>
-        </div>
-      </div>
+      )}
+
       <form onSubmit={onSubmit} noValidate className="mt-10 space-y-6">
         {formError && (
           <p
@@ -263,17 +202,9 @@ export default function LoginPage() {
         </div>
 
         <div>
-          <div className="flex items-center justify-between">
-            <Label htmlFor="password" className={labelClass}>
-              Kata sandi
-            </Label>
-            <Link
-              href="/lupa-sandi"
-              className="text-[13px] font-semibold text-[#4B6E5A] underline-offset-4 hover:underline"
-            >
-              Lupa kata sandi?
-            </Link>
-          </div>
+          <Label htmlFor="password" className={labelClass}>
+            Kata sandi
+          </Label>
           <div className="mt-2">
             <PasswordInput
               id="password"
@@ -286,21 +217,6 @@ export default function LoginPage() {
             />
           </div>
           <FieldError message={errors.password} />
-        </div>
-
-        <div className="flex items-center gap-3">
-          <Checkbox
-            id="remember"
-            checked={remember}
-            onCheckedChange={(v) => setRemember(v === true)}
-            className="size-[18px] rounded-[5px] border-neutral-300 data-[state=checked]:border-[#4B6E5A] data-[state=checked]:bg-[#4B6E5A]"
-          />
-          <Label
-            htmlFor="remember"
-            className="text-sm font-medium text-neutral-600"
-          >
-            Ingat saya
-          </Label>
         </div>
 
         <Button
@@ -317,6 +233,13 @@ export default function LoginPage() {
             "Masuk Portal"
           )}
         </Button>
+
+        <p className="text-center text-xs text-neutral-500">
+          Lupa kata sandi? Hubungi panitia PMB di{" "}
+          <a href="mailto:pmb@admitra.ac.id" className="font-semibold text-[#4B6E5A] hover:underline">
+            pmb@admitra.ac.id
+          </a>
+        </p>
       </form>
     </AuthShell>
   );

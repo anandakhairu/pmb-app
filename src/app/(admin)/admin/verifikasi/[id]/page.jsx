@@ -2,16 +2,6 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { SplitViewVerifikasi } from "@/components/admin/split-view-verifikasi";
 import { getDetailPendaftarAdmin } from "@/lib/data-admin";
-import { prisma } from "@/lib/prisma";
-
-export async function generateStaticParams() {
-  try {
-    const pendaftars = await prisma.formulirPendaftaran.findMany({ select: { id: true } });
-    return pendaftars.map((p) => ({ id: p.id }));
-  } catch {
-    return [];
-  }
-}
 
 export async function generateMetadata({ params }) {
   const p = await params;

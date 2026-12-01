@@ -1,6 +1,8 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/admin/shell";
-import { getAdminAktif } from "@/lib/data-admin";
+import { getAdminAktif, getStatistikAdmin } from "@/lib/data-admin";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata = {
   title: {
@@ -20,5 +22,12 @@ export default function AdminLayout({ children }) {
 
 async function KontenAdminLayout({ children }) {
   const admin = await getAdminAktif();
-  return <AdminShell admin={admin}>{children}</AdminShell>;
+  if (!admin) {
+    const supabase = await createClient();
+    const { data: { user } } = supabase ? await supabase.auth.getUser() : { data: { user: null } };
+    redirect(user ? "/dashboard" : "/login");
+  }
+
+  const stats = await getStatistikAdmin();
+  return <AdminShell admin={admin} antreCount={stats.perluVerifikasi}>{children}</AdminShell>;
 }

@@ -2,13 +2,40 @@
 
 import { z } from "zod";
 import { prisma } from "../prisma.js";
+import { createClient } from "../supabase/server.js";
 import { isValidPushEndpoint } from "./ssrf-validator.js";
 
 // =============================================================================
 // SERVER ACTIONS: SUBSCRIPTION LIFECYCLE (PERANGKAT NOTIFIKASI)
 // =============================================================================
 
+async function pemilikSesi(userType) {
+  const supabase = await createClient();
+  if (!supabase) throw new Error("Sesi autentikasi tidak tersedia.");
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Sesi habis. Silakan login ulang.");
 
+  const emailLower = user.email?.toLowerCase().trim();
+  const filter = emailLower
+    ? { OR: [{ authUserId: user.id }, { email: emailLower }] }
+    : { authUserId: user.id };
+
+  if (userType === "ADMIN") {
+    const admin = await prisma.admin.findFirst({
+      where: { aktif: true, ...filter },
+      select: { id: true },
+    });
+    if (!admin) throw new Error("Otorisasi admin tidak sah atau akun tidak aktif.");
+    return { mahasiswaId: null, adminId: admin.id };
+  }
+
+  const maba = await prisma.calonMahasiswa.findFirst({
+    where: filter,
+    select: { id: true },
+  });
+  if (!maba) throw new Error("Profil calon mahasiswa tidak ditemukan.");
+  return { mahasiswaId: maba.id, adminId: null };
+}
 
 const subscriptionSchema = z.object({
   endpoint: z
@@ -22,7 +49,6 @@ const subscriptionSchema = z.object({
   authKey: z.string().min(16, "Kunci auth harus minimal 16 karakter base64url").max(60),
   userAgent: z.string().max(500).optional().nullable(),
   userType: z.enum(["MAHASISWA", "ADMIN"]).default("MAHASISWA"),
-  userId: z.string().uuid("ID Pengguna tidak valid").optional(),
 });
 
 /**
@@ -37,33 +63,10 @@ export async function daftarkanPerangkatAction(payload) {
     };
   }
 
-  const { endpoint, p256dh, authKey, userAgent, userType, userId } = parsed.data;
+  const { endpoint, p256dh, authKey, userAgent, userType } = parsed.data;
 
   try {
-    let targetMahasiswaId = null;
-    let targetAdminId = null;
-
-    if (userType === "ADMIN") {
-      if (userId) {
-        const admin = await prisma.admin.findUnique({ where: { id: userId, aktif: true } });
-        if (!admin) throw new Error("Otorisasi admin tidak sah atau akun tidak aktif");
-        targetAdminId = admin.id;
-      } else {
-        const admin = await prisma.admin.findFirst({ where: { aktif: true } });
-        if (!admin) throw new Error("Akun admin tidak ditemukan");
-        targetAdminId = admin.id;
-      }
-    } else {
-      if (userId) {
-        const maba = await prisma.calonMahasiswa.findUnique({ where: { id: userId } });
-        if (!maba) throw new Error("Otorisasi calon mahasiswa tidak sah");
-        targetMahasiswaId = maba.id;
-      } else {
-        const maba = await prisma.calonMahasiswa.findFirst();
-        if (!maba) throw new Error("Akun calon mahasiswa tidak ditemukan");
-        targetMahasiswaId = maba.id;
-      }
-    }
+    const { mahasiswaId: targetMahasiswaId, adminId: targetAdminId } = await pemilikSesi(userType);
 
     // Upsert atomic: set one foreign key and explicitly null the other to satisfy chk_perangkat_pemilik
     const device = await prisma.perangkatNotifikasi.upsert({
@@ -101,25 +104,27 @@ export async function daftarkanPerangkatAction(payload) {
     console.error("Gagal mendaftarkan perangkat notifikasi:", error);
     return {
       success: false,
-      error: "Gagal menyimpan langganan notifikasi. Silakan periksa kembali perangkat Anda.",
+      error: error.message || "Gagal menyimpan langganan notifikasi. Silakan periksa kembali perangkat Anda.",
     };
   }
 }
 
 /**
- * Mencabut atau menonaktifkan langganan Web Push perangkat
+ * Mencabut atau menonaktifkan langganan Web Push perangkat milik user yang sedang login
  */
-export async function hapusPerangkatAction(endpoint) {
+export async function hapusPerangkatAction(endpoint, userType = "MAHASISWA") {
   if (!endpoint || typeof endpoint !== "string") {
     return { success: false, error: "Endpoint tidak valid" };
   }
 
   try {
+    const { mahasiswaId, adminId } = await pemilikSesi(userType);
     await prisma.perangkatNotifikasi.updateMany({
-      where: { endpoint },
-      data: {
-        aktif: false,
+      where: {
+        endpoint,
+        ...(adminId ? { adminId } : { mahasiswaId }),
       },
+      data: { aktif: false },
     });
     return { success: true };
   } catch (error) {

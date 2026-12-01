@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { ChatWidget } from "@/components/ai/chat-widget";
@@ -23,7 +24,9 @@ export default function RootLayout({ children }) {
         className={`${jakarta.className} bg-[#F5F6F5] text-neutral-900 antialiased`}
       >
         {children}
-        <ChatWidget />
+        <Suspense fallback={null}>
+          <ChatWidget />
+        </Suspense>
       </body>
     </html>
   );

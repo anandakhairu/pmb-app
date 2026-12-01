@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { CircleCheck, FileText, Loader2, Send, TriangleAlert, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/mahasiswa/status";
@@ -13,13 +14,12 @@ import {
 import { finalisasiPendaftaranAction } from "@/lib/server/actions";
 import { cn } from "@/lib/utils";
 
-const jeda = (ms) => new Promise((r) => setTimeout(r, ms));
-
 /**
  * dokumen: hasil gabungkanBerkas() (daftar dokumen + berkas yang sudah ada).
  * statusBerkas: status_berkas pada formulir.
  */
 export function UnggahBerkas({ formulirId, dokumen, statusBerkas }) {
+  const router = useRouter();
   const [status, setStatus] = useState(statusBerkas);
   const [daftar, setDaftar] = useState(dokumen);
   const [pilihan, setPilihan] = useState({}); // jenis -> File yang menunggu diunggah
@@ -44,24 +44,33 @@ export function UnggahBerkas({ formulirId, dokumen, statusBerkas }) {
 
   async function unggah(jenis) {
     const file = pilihan[jenis];
-    if (!file) return;
+    if (!file || !formulirId) return;
     setSibuk((s) => ({ ...s, [jenis]: true }));
     setGalat((g) => ({ ...g, [jenis]: null }));
 
     try {
-      // TODO (Supabase Storage + server action/route handler):
-      // 1. Server memvalidasi ulang tipe, ukuran, dan kepemilikan formulir (lapis 2).
-      // 2. Berkas disimpan ke bucket privat, path disimpan ke berkas_dokumen.storage_path.
-      // 3. Unggah ulang jenis yang sama = replace (unik pada formulir_id + jenis).
-      await jeda(800); // simulasi
+      const formData = new FormData();
+      formData.append("formulirId", formulirId);
+      formData.append("jenis", jenis);
+      formData.append("file", file);
+
+      const res = await fetch("/api/berkas/upload", {
+        method: "POST",
+        body: formData,
+      });
+
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Gagal mengunggah berkas");
+      }
 
       setDaftar((d) =>
         d.map((x) =>
           x.jenis === jenis
             ? {
                 ...x,
-                status: "MENUNGGU",
-                berkas: {
+                status: json.berkas?.statusVerifikasi || "MENUNGGU",
+                berkas: json.berkas || {
                   jenis,
                   statusVerifikasi: "MENUNGGU",
                   catatan: null,
@@ -74,8 +83,9 @@ export function UnggahBerkas({ formulirId, dokumen, statusBerkas }) {
         ),
       );
       setPilihan((p) => ({ ...p, [jenis]: undefined }));
-    } catch {
-      setGalat((g) => ({ ...g, [jenis]: "Berkas gagal diunggah. Periksa koneksi lalu coba lagi." }));
+      router.refresh();
+    } catch (err) {
+      setGalat((g) => ({ ...g, [jenis]: err.message || "Berkas gagal diunggah. Periksa koneksi lalu coba lagi." }));
     } finally {
       setSibuk((s) => ({ ...s, [jenis]: false }));
     }
@@ -88,10 +98,9 @@ export function UnggahBerkas({ formulirId, dokumen, statusBerkas }) {
       if (formulirId) {
         const res = await finalisasiPendaftaranAction(formulirId);
         if (!res.success) throw new Error(res.error);
-      } else {
-        await jeda(600);
       }
       setStatus("DIKIRIM");
+      router.refresh();
     } catch (err) {
       setGalatKirim(err.message || "Berkas belum terkirim. Coba lagi beberapa saat.");
     } finally {

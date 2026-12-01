@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { z } from "zod";
 import { ArrowRight, CircleCheck, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -54,6 +55,7 @@ function Bidang({ id, label, galat, children, className }) {
 }
 
 export function FormBiodata({ mahasiswa, sekolah, terkunci = false }) {
+  const router = useRouter();
   const [galat, setGalat] = useState({});
   const [galatForm, setGalatForm] = useState(null);
   const [tersimpan, setTersimpan] = useState(false);
@@ -98,12 +100,13 @@ export function FormBiodata({ mahasiswa, sekolah, terkunci = false }) {
     try {
       const res = await simpanBiodataAction({
         ...hasil.data,
-        mahasiswaId: mahasiswa.id,
+        nilaiRataRata: hasil.data.nilaiRataRata.replace(",", "."),
       });
       if (!res.success) {
         throw new Error(res.error);
       }
       setTersimpan(true);
+      router.refresh();
     } catch (err) {
       setGalatForm(err.message || "Data belum tersimpan. Periksa koneksi lalu coba lagi.");
     } finally {

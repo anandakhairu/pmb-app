@@ -40,7 +40,7 @@ export function Profil() {
 }
 
 /* Jalur penerimaan: persyaratan, periode, dan biaya dalam satu baris per jalur */
-export function Jalur() {
+export function Jalur({ items = JALUR }) {
   return (
     <section id="jalur" className="scroll-mt-16 bg-[#F5F6F5] py-20 sm:py-28">
       <div className="mx-auto max-w-6xl px-6">
@@ -52,7 +52,7 @@ export function Jalur() {
         </div>
 
         <div className="mt-12 border-b border-neutral-300">
-          {JALUR.map((j) => (
+          {items.map((j) => (
             <article key={j.id} id={`jalur-${j.id}`} className="grid gap-6 border-t border-neutral-300 py-10 md:grid-cols-12 md:gap-10">
               <div className="md:col-span-3">
                 <div className="flex items-center gap-2">
@@ -133,27 +133,31 @@ export function Jadwal() {
 }
 
 /* Pengumuman terbaru */
-export function Pengumuman() {
+export function Pengumuman({ items = PENGUMUMAN }) {
   return (
       <section id="pengumuman" className="scroll-mt-16 bg-white py-20 sm:py-28">
         <div className="mx-auto max-w-6xl px-6">
           <div className="flex items-end justify-between gap-4">
             <h2 className={judul}>Pengumuman Terbaru</h2>
-            <Link href="/pengumuman" className="hidden text-sm font-semibold text-[#4B6E5A] underline-offset-4 hover:underline sm:block">
-              Semua pengumuman
-            </Link>
           </div>
           <ul className="mt-10 grid gap-4 md:grid-cols-3">
-            {PENGUMUMAN.map((a) => (
+            {items.map((a) => (
               <li key={a.slug}>
-                <Link href={`/pengumuman/${a.slug}`} className="flex h-full flex-col rounded-xl border border-neutral-200 bg-white p-6 transition-colors hover:border-[#4B6E5A]">
-                  <span className="flex items-center gap-2 text-[13px] text-neutral-500">
-                    <Megaphone className="size-4 text-[#D97706]" />
-                    {a.tanggal}
-                  </span>
-                  <span className="mt-4 text-[15px] font-bold leading-snug text-neutral-900">{a.judul}</span>
-                  <span className="mt-2 text-sm leading-relaxed text-neutral-600">{a.ringkasan}</span>
-                </Link>
+                <details className="group flex h-full flex-col rounded-xl border border-neutral-200 bg-white p-6 transition-colors open:border-[#4B6E5A]">
+                  <summary className="list-none cursor-pointer">
+                    <span className="flex items-center gap-2 text-[13px] text-neutral-500">
+                      <Megaphone className="size-4 text-[#D97706]" />
+                      {a.tanggal}
+                    </span>
+                    <span className="mt-4 block text-[15px] font-bold leading-snug text-neutral-900">{a.judul}</span>
+                    <span className="mt-2 block text-sm leading-relaxed text-neutral-600">{a.ringkasan}</span>
+                  </summary>
+                  {a.isi && (
+                    <p className="mt-4 border-t border-neutral-100 pt-3 text-sm leading-relaxed text-neutral-700">
+                      {a.isi}
+                    </p>
+                  )}
+                </details>
               </li>
             ))}
           </ul>

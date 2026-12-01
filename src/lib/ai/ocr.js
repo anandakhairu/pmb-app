@@ -13,6 +13,7 @@ const INSTRUKSI = {
   RAPOR: 'Ekstrak dari dokumen rapor ini. Balas HANYA JSON: {"namaSekolah":"atau null","rataRata":angka atau null,"semester":[angka,...]}',
   IJAZAH_SKL: 'Ekstrak dari dokumen ijazah/SKL ini. Balas HANYA JSON: {"nama":"atau null","namaSekolah":"atau null","tahunLulus":angka atau null}',
   SURAT_KETERANGAN_PENGHASILAN: 'Ekstrak dari surat keterangan penghasilan ini. Balas HANYA JSON: {"namaOrangTua":"atau null","penghasilanBulanan":angka tanpa titik atau null}',
+  SERTIFIKAT_UTBK: 'Ekstrak dari sertifikat UTBK ini. Balas HANYA JSON: {"nomorPeserta":"atau null","nama":"atau null","skorRataRata":angka atau null}',
   PAS_FOTO: 'Periksa apakah gambar ini foto formal dengan wajah terlihat jelas. Balas HANYA JSON: {"adaWajah":true atau false,"formal":true atau false}',
 };
 
@@ -70,6 +71,7 @@ export async function ekstrakBerkas({ jenis, mimeType, buffer }) {
         ],
         temperature: 0.1,
       }),
+      signal: AbortSignal.timeout(20_000),
     });
 
     if (!res.ok) return null;

@@ -38,7 +38,7 @@ export default function AdminDashboardPage() {
 
 async function KontenAdminDashboard() {
   const stats = await getStatistikAdmin();
-  const pendaftarTerbaru = await getDaftarPendaftarAdmin();
+  const pendaftarTerbaru = await getDaftarPendaftarAdmin({ jalur: "MANDIRI_RAPOR", take: 12 });
   return (
     <div className="space-y-8">
       {/* ----------------------------- HEADER & WELCOME ----------------------------- */}
@@ -148,7 +148,7 @@ async function KontenAdminDashboard() {
               {stats.lulus}
             </div>
             <p className="mt-1 text-xs text-[#4B6E5A]">
-              {stats.persentaseLulus > 0 ? `Tingkat kelulusan ~${stats.persentaseLulus}%` : "Belum ada penetapan kelulusan"}
+              SNBP {stats.lulusJalur?.SNBP || 0} (20%) • SNBT {stats.lulusJalur?.SNBT || 0} (40%) • Mandiri {stats.lulusJalur?.MANDIRI_RAPOR || 0} (Sisa {stats.sisaMandiri || 0})
             </p>
           </CardContent>
         </Card>

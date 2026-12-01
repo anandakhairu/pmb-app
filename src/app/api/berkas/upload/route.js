@@ -6,12 +6,12 @@
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { BATAS_UKURAN_BYTE, TIPE_BERKAS } from "@/lib/berkas";
 import { getDataMahasiswa } from "@/lib/data-mahasiswa";
 import { ekstrakBerkas } from "@/lib/ai/ocr";
 import { BUCKET_BERKAS, buatStoragePath, createAdminClient, tersedia } from "@/lib/supabase/storage";
 
-const TIPE_BERKAS = ["application/pdf", "image/jpeg", "image/png"];
-const BATAS_UKURAN_BYTE = 5 * 1024 * 1024;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const JENIS_VALID = [
   "PAS_FOTO",
   "KTP_KK",
@@ -20,6 +20,30 @@ const JENIS_VALID = [
   "SURAT_KETERANGAN_PENGHASILAN",
   "DOKUMEN_PENDUKUNG",
 ];
+
+function magicBytesCocok(mimeType, buf) {
+  if (!buf || buf.length < 4) return false;
+  if (mimeType === "application/pdf") {
+    return buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46; // %PDF
+  }
+  if (mimeType === "image/jpeg") {
+    return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  }
+  if (mimeType === "image/png") {
+    return (
+      buf.length >= 8 &&
+      buf[0] === 0x89 &&
+      buf[1] === 0x50 &&
+      buf[2] === 0x4e &&
+      buf[3] === 0x47 &&
+      buf[4] === 0x0d &&
+      buf[5] === 0x0a &&
+      buf[6] === 0x1a &&
+      buf[7] === 0x0a
+    );
+  }
+  return false;
+}
 
 const DITOLAK = (pesan, status) => NextResponse.json({ success: false, error: pesan }, { status });
 
@@ -34,7 +58,7 @@ export async function POST(request) {
     const jenis = String(form.get("jenis") || "");
     const file = form.get("file");
 
-    if (!formulirId || !JENIS_VALID.includes(jenis)) {
+    if (!UUID_REGEX.test(formulirId) || !JENIS_VALID.includes(jenis)) {
       return DITOLAK("Formulir atau jenis dokumen tidak valid.", 400);
     }
     if (!(file instanceof File)) {
@@ -48,7 +72,8 @@ export async function POST(request) {
     }
 
     // Kepemilikan: formulir harus milik pendaftar yang sedang login.
-    const { formulir } = await getDataMahasiswa();
+    const dataMaba = await getDataMahasiswa();
+    const formulir = dataMaba?.formulir;
     if (!formulir || formulir.id !== formulirId) {
       return DITOLAK("Formulir tidak ditemukan untuk akun ini.", 403);
     }
@@ -56,7 +81,17 @@ export async function POST(request) {
       return DITOLAK("Berkas sudah dikirim dan tidak dapat diubah lagi.", 409);
     }
 
+    // Gate pembayaran: jalur berbayar wajib lunas sebelum mengunggah berkas.
+    const butuhBayar = Number(formulir.jalur?.biayaPendaftaran || 0) > 0;
+    const sudahLunas = dataMaba.tagihan?.some((t) => t.status === "LUNAS");
+    if (formulir.statusBerkas === "DRAFT" && butuhBayar && !sudahLunas) {
+      return DITOLAK("Selesaikan pembayaran biaya pendaftaran sebelum mengunggah berkas.", 402);
+    }
+
     const buffer = Buffer.from(await file.arrayBuffer());
+    if (!magicBytesCocok(file.type, buffer)) {
+      return DITOLAK("Isi berkas tidak sesuai dengan format PDF, JPG, atau PNG yang diklaim.", 415);
+    }
 
     // Kegagalan OCR tidak menggagalkan unggahan.
     let hasilOcr = null;
@@ -95,11 +130,13 @@ export async function POST(request) {
     return NextResponse.json({
       success: true,
       berkas: {
+        id: berkas.id,
         jenis: berkas.jenis,
         statusVerifikasi: berkas.statusVerifikasi,
         namaFile: berkas.namaFile,
         mimeType: berkas.mimeType,
         ukuranByte: berkas.ukuranByte,
+        storagePath: berkas.storagePath,
         catatan: berkas.catatan,
       },
       ocr: hasilOcr,

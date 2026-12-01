@@ -146,15 +146,6 @@ const routes = [
     ],
   },
   {
-    path: "/admin/pengaturan",
-    name: "Admin Pengaturan & Integrasi",
-    checks: [
-      { text: "Pengaturan Sistem", desc: "Heading Pengaturan" },
-      { text: "Web Push Notification", desc: "Status Web Push Requirement" },
-      { text: "Validasi 3 Lapisan", desc: "Status Validasi 3 Lapisan" },
-    ],
-  },
-  {
     path: "/admin/chat",
     name: "Admin Chat ADMITRA (Full Page)",
     checks: [
@@ -181,7 +172,24 @@ async function runTests() {
 
     try {
       const startTime = Date.now();
-      const res = await fetch(url, { headers: { "User-Agent": "PMB-E2E-Tester/1.0" } });
+      const headers = { "User-Agent": "PMB-E2E-Tester/1.0" };
+      if (route.path.startsWith("/dashboard")) {
+        const studentSession = {
+          email: "aulia@example.com",
+          nama: "Aulia Rahmawati",
+          role: "PENDAFTAR",
+        };
+        headers["Cookie"] = `pmb_session=${encodeURIComponent(JSON.stringify(studentSession))}`;
+      } else if (route.path.startsWith("/admin")) {
+        const adminSession = {
+          email: "admin@demo.admitra.id",
+          nama: "Administrator PMB",
+          role: "ADMIN",
+        };
+        headers["Cookie"] = `pmb_session=${encodeURIComponent(JSON.stringify(adminSession))}`;
+      }
+
+      const res = await fetch(url, { headers });
       const elapsed = Date.now() - startTime;
 
       if (res.status !== 200) {

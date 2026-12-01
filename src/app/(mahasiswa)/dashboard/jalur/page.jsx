@@ -1,6 +1,8 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getDataMahasiswa } from "@/lib/data-mahasiswa";
+import { JALUR_RESMI } from "@/lib/pendaftaran";
 import { FormPilihanJalurProdi } from "@/components/mahasiswa/form-pilihan";
 
 export const metadata = {
@@ -25,6 +27,7 @@ async function KontenJalurProdi() {
   const [dataMaba, jalurs, prodis] = await Promise.all([
     getDataMahasiswa(),
     prisma.jalurPendaftaran.findMany({
+      where: { kode: { in: JALUR_RESMI } },
       orderBy: { kode: "asc" },
     }),
     prisma.programStudi.findMany({
@@ -33,6 +36,7 @@ async function KontenJalurProdi() {
     }),
   ]);
 
+  if (!dataMaba) redirect("/login");
   const { formulir } = dataMaba;
   const terkunci =
     formulir.statusBerkas !== "DRAFT" && formulir.statusBerkas !== "REVISI";

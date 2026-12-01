@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { kirimPesanAI } from "@/lib/ai/provider";
-import { FAKULTAS_LIST, PRODI, TARIF_RUMPUN } from "@/lib/data-publik";
-import { rupiah } from "@/lib/pendaftaran";
+import { PRODI } from "@/lib/data-publik";
+import { BIAYA_PENDAFTARAN, rupiah } from "@/lib/pendaftaran";
 
 
 const PRODI_ALIASES = {
@@ -58,9 +58,9 @@ Tugas Anda adalah melayani pertanyaan calon mahasiswa dengan ramah, santun, form
 
 Fakta Resmi Universitas ADMITRA:
 1. JALUR PENDAFTARAN & JADWAL 2027/2028:
-   - SNBP (Prestasi): 3 Februari s.d. 4 Maret 2027 (Gratis / Rp 0).
-   - SNBT (Tes UTBK): 1 s.d. 15 April 2027 (Biaya Rp 200.000).
-   - Seleksi Mandiri: 1 Mei s.d. 30 Juni 2027 (Biaya Rp 350.000, 2 gelombang CBT di kampus).
+   - SNBP (Prestasi): Periode pendaftaran telah ditutup (Gratis / Rp 0).
+   - SNBT (Tes UTBK): Periode pendaftaran telah ditutup (Biaya Rp 200.000).
+   - Seleksi Mandiri Nilai Rapor (Sedang Dibuka): s.d. 30 Juni 2027 (Biaya ${rupiah(BIAYA_PENDAFTARAN)}, evaluasi rapor semester 1–5 tanpa ujian tertulis).
    - Pengumuman Kelulusan: 15 Juli 2027.
    - Registrasi Ulang: Mulai 1 Agustus 2027.
 
@@ -113,13 +113,13 @@ function cariJawabanFallback(query) {
   if (isJadwal) {
     if (q.includes("mandiri")) {
       return (
-        "Pendaftaran **Seleksi Mandiri** Universitas ADMITRA resmi dibuka mulai **1 Mei 2027** sampai **30 Juni 2027**.\n\n" +
-        "Informasi Pelaksanaan Jalur Mandiri:\n" +
-        "• **Periode Pendaftaran:** 1 Mei – 30 Juni 2027\n" +
-        "• **Metode Seleksi:** Ujian Mandiri CBT di kampus (tersedia 2 Gelombang) dan seleksi berkas rapor\n" +
-        "• **Biaya Pendaftaran:** Rp 350.000 (via Virtual Account bank mitra)\n" +
+        "Pendaftaran **Seleksi Mandiri Nilai Rapor** Universitas ADMITRA saat ini sedang dibuka hingga **30 Juni 2027**.\n\n" +
+        "Informasi Pelaksanaan Jalur Mandiri Rapor:\n" +
+        "• **Periode Pendaftaran:** Sedang dibuka s.d. 30 Juni 2027\n" +
+        "• **Metode Seleksi:** Evaluasi nilai rapor semester 1 sampai 5 (tanpa ujian tertulis)\n" +
+        `• **Biaya Pendaftaran:** ${rupiah(BIAYA_PENDAFTARAN)} (via Virtual Account bank mitra, tenggat 24 jam)\n` +
         "• **Pengumuman Kelulusan:** 15 Juli 2027\n\n" +
-        "Anda sudah dapat membuat akun sekarang di menu Registrasi untuk melengkapi profil sebelum pendaftaran dibuka."
+        "Anda dapat membuat akun di menu Registrasi lalu melengkapi biodata, memilih jalur & prodi, membayar tagihan, dan mengunggah berkas."
       );
     }
 
@@ -150,9 +150,9 @@ function cariJawabanFallback(query) {
 
     return (
       "Berikut adalah Jadwal Resmi Penerimaan Mahasiswa Baru Universitas ADMITRA 2027/2028:\n\n" +
-      "1. **Jalur SNBP (Prestasi):** 3 Februari – 4 Maret 2027\n" +
-      "2. **Jalur SNBT (Ujian UTBK):** 1 – 15 April 2027\n" +
-      "3. **Seleksi Mandiri (CBT Kampus):** 1 Mei – 30 Juni 2027 (2 Gelombang)\n" +
+      "1. **Jalur SNBP (Kuota 20%):** Periode ditutup\n" +
+      "2. **Jalur SNBT (Kuota 40%):** Periode ditutup\n" +
+      "3. **Seleksi Mandiri Nilai Rapor (Kuota 40%):** Sedang dibuka s.d. 30 Juni 2027\n" +
       "4. **Pengumuman Kelulusan:** 15 Juli 2027\n" +
       "5. **Registrasi Ulang & UKT:** Mulai 1 Agustus 2027"
     );
@@ -261,7 +261,7 @@ function cariJawabanFallback(query) {
       `• **Jenjang:** ${prodiCocok.jenjang}\n` +
       `• **Akreditasi:** ${prodiCocok.akreditasi}\n` +
       `• **Tarif UKT:** ${rupiah(prodiCocok.ukt[0])} s.d. ${rupiah(prodiCocok.ukt[2])} / semester\n\n` +
-      `Jalur seleksi yang dapat dipilih: **SNBP** (Prestasi rapor), **SNBT** (Tes UTBK), dan **Seleksi Mandiri** (Ujian CBT Kampus).`
+      `Jalur seleksi: **SNBP** (kuota 20%), **SNBT** (kuota 40%), dan **Seleksi Mandiri Nilai Rapor** (kuota 40%, sedang dibuka).`
     );
   }
 
@@ -279,7 +279,7 @@ function cariJawabanFallback(query) {
       "Rincian biaya pendaftaran PMB Universitas ADMITRA 2027/2028:\n\n" +
       "• **Jalur SNBP (Prestasi):** Gratis / Bebas Biaya Pendaftaran\n" +
       "• **Jalur SNBT (Ujian Tertulis):** Rp 200.000\n" +
-      "• **Jalur Mandiri (CBT Mandiri):** Rp 350.000\n\n" +
+      "• **Jalur Mandiri Nilai Rapor (Dibuka):** " + rupiah(BIAYA_PENDAFTARAN) + "\n\n" +
       "Pembayaran dapat dilakukan melalui Virtual Account bank mitra resmi setelah Anda melengkapi biodata pendaftaran."
     );
   }
@@ -359,13 +359,21 @@ export async function POST(request) {
         { status: 400 }
       );
     }
+    if (message.length > 1000) {
+      return NextResponse.json(
+        { success: false, error: "Pesan terlalu panjang (maksimal 1000 karakter)." },
+        { status: 400 }
+      );
+    }
+
+    const safeHistory = Array.isArray(history) ? history.slice(-6) : [];
 
     // Format percakapan untuk LLM
     const formattedMessages = [
       { role: "system", content: SYSTEM_PROMPT_KNOWLEDGE },
-      ...history.slice(-6).map((h) => ({
-        role: h.sender === "user" ? "user" : "assistant",
-        content: String(h.text || ""),
+      ...safeHistory.map((h) => ({
+        role: h?.sender === "user" ? "user" : "assistant",
+        content: String(h?.text || "").slice(0, 1000),
       })),
       { role: "user", content: message.trim() },
     ];

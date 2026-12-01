@@ -12,7 +12,6 @@ import {
   LogOut,
   Menu,
   MessageSquareText,
-  Sliders,
   Sparkles,
   Users,
   X,
@@ -54,17 +53,12 @@ const MENU_ADMIN = [
     href: "/admin/verifikasi",
     label: "Antrean Verifikasi",
     ikon: FileCheck2,
-    badge: "5 Antre",
+    tampilkanAntre: true,
   },
   {
     href: "/admin/master-data",
     label: "Master Data",
     ikon: BookOpen,
-  },
-  {
-    href: "/admin/pengaturan",
-    label: "Pengaturan & Web Push",
-    ikon: Sliders,
   },
   {
     href: "/admin/chat",
@@ -83,13 +77,14 @@ function inisial(nama) {
     .toUpperCase();
 }
 
-function NavMenu({ onNavigate }) {
+function NavMenu({ antreCount = 0, onNavigate }) {
   const pathname = usePathname();
 
   return (
     <nav aria-label="Menu admin" className="flex flex-col gap-1.5">
-      {MENU_ADMIN.map(({ href, label, ikon: Ikon, tepat, badge }) => {
+      {MENU_ADMIN.map(({ href, label, ikon: Ikon, tepat, tampilkanAntre }) => {
         const aktif = tepat ? pathname === href : pathname.startsWith(href);
+        const badge = tampilkanAntre && antreCount > 0 ? `${antreCount} Antre` : null;
         return (
           <Link
             key={href}
@@ -159,13 +154,7 @@ function ProfilAdmin({ admin }) {
                 await supabase.auth.signOut();
               }
             } catch {}
-            try {
-              localStorage.removeItem("pmb_session");
-              window.dispatchEvent(new Event("pmb_session_event"));
-            } catch {}
-            document.cookie = "pmb_session=; path=/; max-age=0;";
-            router.push("/login");
-            router.refresh();
+            window.location.href = "/login";
           }}
           className="flex items-center gap-1 font-semibold text-neutral-600 hover:text-rose-600"
         >
@@ -176,7 +165,7 @@ function ProfilAdmin({ admin }) {
   );
 }
 
-export function AdminShell({ admin, children }) {
+export function AdminShell({ admin, antreCount = 0, children }) {
   const [mobileTerbuka, setMobileTerbuka] = useState(false);
 
   return (
@@ -191,7 +180,7 @@ export function AdminShell({ admin, children }) {
           <p className="mb-2.5 px-3 text-[11px] font-bold tracking-wider text-neutral-400 uppercase">
             Menu Utama
           </p>
-          <NavMenu />
+          <NavMenu antreCount={antreCount} />
 
           <div className="mt-8 border-t border-neutral-100 pt-6">
             <p className="mb-2.5 px-3 text-[11px] font-bold tracking-wider text-neutral-400 uppercase">
@@ -255,7 +244,7 @@ export function AdminShell({ admin, children }) {
               </div>
 
               <div className="mt-6 flex-1 overflow-y-auto">
-                <NavMenu onNavigate={() => setMobileTerbuka(false)} />
+                <NavMenu antreCount={antreCount} onNavigate={() => setMobileTerbuka(false)} />
                 <div className="mt-6 border-t border-neutral-100 pt-4">
                   <Link
                     href="/"

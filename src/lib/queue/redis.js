@@ -11,19 +11,22 @@ const REDIS_URL = process.env.REDIS_URL || "redis://127.0.0.1:6379";
  * - maxRetriesPerRequest: null (Wajib untuk BullMQ)
  * - enableReadyCheck: false
  */
-export function createRedisConnection() {
+export function createRedisConnection({ persistent = false } = {}) {
   const connection = new Redis(REDIS_URL, {
     maxRetriesPerRequest: null,
     enableReadyCheck: false,
-    lazyConnect: true,
+    lazyConnect: !persistent,
     connectTimeout: 2000,
     retryStrategy(times) {
-      // Bounded retry: if Redis host is not reachable, do not hang forever
+      if (persistent) {
+        return Math.min(times * 500, 10000);
+      }
+      // Bounded retry untuk web request producer agar tidak hang saat Redis mati
       if (times > 2) return null;
       return 500;
     },
     reconnectOnError() {
-      return false;
+      return persistent;
     },
   });
 

@@ -27,7 +27,7 @@ if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
 console.log("🚀 [Worker] Starting PMB Notification Worker...");
 console.log(`📦 [Worker] Subscribing to BullMQ queue: "${QUEUE_NAME}"`);
 
-const connection = createRedisConnection();
+const connection = createRedisConnection({ persistent: true });
 
 const worker = new Worker(
   QUEUE_NAME,
@@ -65,8 +65,12 @@ const worker = new Worker(
 
     let suksesCount = 0;
     let expiredCount = 0;
+    let firstTransientError = null;
+    const sentIds = new Set(Array.isArray(job.data.sentDeviceIds) ? job.data.sentDeviceIds : []);
 
     for (const perangkat of perangkatList) {
+      if (sentIds.has(perangkat.id)) continue;
+
       // Pre-send defense-in-depth: validasi endpoint push sebelum membuat koneksi outbound
       if (!isValidPushEndpoint(perangkat.endpoint)) {
         console.warn(`   ⚠️ [Worker SSRF Guard] Endpoint ${perangkat.endpoint.slice(0, 35)}... ditolak (bukan W3C push provider).`);
@@ -84,7 +88,7 @@ const worker = new Worker(
       try {
         await webpush.sendNotification(pushSubscription, notificationPayload);
         suksesCount++;
-        // Update waktu terakhir dipakai
+        sentIds.add(perangkat.id);
         await prisma.perangkatNotifikasi.update({
           where: { id: perangkat.id },
           data: { terakhirDipakai: new Date() },
@@ -101,11 +105,16 @@ const worker = new Worker(
             data: { aktif: false },
           });
           expiredCount++;
-        } else {
-          // Transient error: Re-throw to trigger BullMQ exponential backoff retry
-          throw err;
+        } else if (!firstTransientError) {
+          firstTransientError = err;
         }
       }
+    }
+
+    if (firstTransientError) {
+      // Simpan daftar perangkat yang sudah terkirim agar retry tidak mengirim ulang ke perangkat yang sama
+      await job.updateData({ ...job.data, sentDeviceIds: [...sentIds] });
+      throw firstTransientError;
     }
 
     console.log(`📊 [Worker Job #${job.id}] Selesai: ${suksesCount} terkirim, ${expiredCount} expired.\n`);
@@ -139,7 +148,10 @@ worker.on("error", (err) => {
 // otomatis diproses ulang tanpa bergantung pada interaksi pengguna berikutnya.
 // =============================================================================
 const RECONCILE_INTERVAL_MS = 15000;
+let reconciling = false;
 const outboxReconcilerTimer = setInterval(async () => {
+  if (reconciling) return;
+  reconciling = true;
   try {
     const sweep = await jalankanOutboxDispatcher(15);
     if (sweep.diproses > 0) {
@@ -147,6 +159,8 @@ const outboxReconcilerTimer = setInterval(async () => {
     }
   } catch (err) {
     console.warn("[Worker Reconciler Notice]:", err.message);
+  } finally {
+    reconciling = false;
   }
 }, RECONCILE_INTERVAL_MS);
 

@@ -4,7 +4,7 @@
 
 const AI_BASE_URL = process.env.AI_BASE_URL || "http://43.156.176.43:20128/v1";
 const AI_API_KEY = process.env.AI_API_KEY || "";
-const AI_CHAT_MODEL = process.env.AI_CHAT_MODEL || "radoxai/gemini-3.7-flash";
+const AI_CHAT_MODEL = process.env.AI_CHAT_MODEL || "clariohub/clario/minimax-m2.7";
 const AI_ENABLED = process.env.AI_ENABLED === "true";
 
 /** Dipakai modul lain (OCR) supaya memakai koneksi yang sama. */
@@ -46,7 +46,7 @@ export async function kirimPesanAI(messages, options = {}) {
         temperature,
         max_tokens,
       }),
-      signal: AbortSignal.timeout(options.timeoutMs || 25000),
+      signal: AbortSignal.timeout(options.timeoutMs || 60000),
     });
 
     if (!res.ok) {

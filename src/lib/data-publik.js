@@ -6,6 +6,7 @@
 
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
+import { JALUR_RESMI } from "@/lib/pendaftaran";
 
 /* ------------------------------- FOTO ------------------------------------- */
 // Letakkan file foto di folder public/images/ dengan nama di bawah ini.
@@ -190,6 +191,7 @@ export const getProdiPublik = cache(async () => {
 export const getJalurPublik = cache(async (hanyaBuka = false) => {
   try {
     const list = await prisma.jalurPendaftaran.findMany({
+      where: { kode: { in: JALUR_RESMI } },
       orderBy: { kode: "asc" },
     });
     if (list.length > 0) {

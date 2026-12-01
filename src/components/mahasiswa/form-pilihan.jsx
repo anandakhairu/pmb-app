@@ -54,6 +54,7 @@ export function FormPilihanJalurProdi({
   const [menyimpan, setMenyimpan] = useState(false);
   const [galat, setGalat] = useState(null);
   const [tersimpan, setTersimpan] = useState(false);
+  const [waktuRef] = useState(() => Date.now());
 
   const daftarFakultas = [
     "SEMUA",
@@ -85,7 +86,6 @@ export function FormPilihanJalurProdi({
     setMenyimpan(true);
     try {
       const res = await simpanPilihanJalurProdiAction({
-        formulirId: formulir.id,
         jalurId: selectedJalurId,
         prodiId: selectedProdiId,
       });
@@ -95,8 +95,7 @@ export function FormPilihanJalurProdi({
       }
 
       setTersimpan(true);
-      // Lanjut otomatis ke langkah berikutnya: Pembayaran
-      router.push("/dashboard/pembayaran");
+      router.push(res.data?.gratis ? "/dashboard/berkas" : "/dashboard/pembayaran");
     } catch (err) {
       setGalat(err.message || "Terjadi kesalahan saat menyimpan pilihan.");
     } finally {
@@ -130,9 +129,8 @@ export function FormPilihanJalurProdi({
 
         <div className="grid gap-4 sm:grid-cols-1 md:grid-cols-3">
           {jalurList.map((jalur) => {
-            const sekarang = new Date();
             const lewatTanggal = jalur.tanggalTutup
-              ? new Date(jalur.tanggalTutup) < sekarang
+              ? new Date(jalur.tanggalTutup).getTime() < waktuRef
               : false;
             const buka = jalur.aktif && !lewatTanggal;
             const isSelected = selectedJalurId === jalur.id;
@@ -242,7 +240,7 @@ export function FormPilihanJalurProdi({
                 <SelectContent className="max-h-64">
                   {daftarFakultas.map((fak) => (
                     <SelectItem key={fak} value={fak}>
-                      {fak === "SEMUA" ? "Semua Fakultas (65 Prodi)" : fak}
+                      {fak === "SEMUA" ? `Semua Fakultas (${prodiList.length} Prodi)` : fak}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -292,7 +290,7 @@ export function FormPilihanJalurProdi({
                     Akreditasi {prodiTerpilih.akreditasi || "Unggul"}
                   </Badge>
                   <Badge className="bg-[#4B6E5A]/10 text-[#2F4A3B] border-none text-xs">
-                    Kuota {prodiTerpilih.kuota || 100} Kursi
+                    Kuota: {prodiTerpilih.kuota || 100} Mahasiswa
                   </Badge>
                 </div>
                 <p className="mt-1 text-xs text-neutral-600">
@@ -310,7 +308,9 @@ export function FormPilihanJalurProdi({
                   <div>
                     <span className="text-neutral-500">Biaya Pendaftaran:</span>{" "}
                     <strong className="text-[#4B6E5A] font-bold">
-                      {rupiah(Number(jalurTerpilih?.biayaPendaftaran) || 300_000)}
+                      {Number(jalurTerpilih?.biayaPendaftaran ?? 0) === 0
+                        ? "Gratis"
+                        : rupiah(Number(jalurTerpilih?.biayaPendaftaran ?? 300_000))}
                     </strong>
                   </div>
                   <div>

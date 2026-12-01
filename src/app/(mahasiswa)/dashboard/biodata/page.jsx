@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { FormBiodata } from "@/components/mahasiswa/form-biodata";
 import { getDataMahasiswa } from "@/lib/data-mahasiswa";
 
@@ -13,7 +14,9 @@ export default function BiodataPage() {
 }
 
 async function KontenBiodata() {
-  const { mahasiswa, sekolah, formulir } = await getDataMahasiswa();
+  const data = await getDataMahasiswa();
+  if (!data) redirect("/login");
+  const { mahasiswa, sekolah, formulir } = data;
   const terkunci = formulir.statusBerkas !== "DRAFT" && formulir.statusBerkas !== "REVISI";
 
   return (

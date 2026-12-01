@@ -1,13 +1,13 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { Clock, Mail, MapPin, Phone, Star, Users } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { HeroCta, UserNav } from "@/components/landing/user-nav";
 import { Logo } from "@/components/logo";
 import { Foto } from "@/components/landing/foto";
 import { KalkulatorUkt } from "@/components/landing/kalkulator-ukt";
 import { ProgramStudi } from "@/components/landing/program-studi";
 import { Jadwal, Jalur, Pengumuman, Profil } from "@/components/landing/sections";
-import { GAMBAR, KONTAK, STATISTIK } from "@/lib/data-publik";
+import { GAMBAR, KONTAK, STATISTIK, getJalurPublik, getPengumumanPublik } from "@/lib/data-publik";
 
 const NAV = [
   { href: "#program-studi", label: "Program Studi" },
@@ -24,6 +24,16 @@ const LINK_CEPAT = [
 ];
 
 const IKON_KONTAK = [MapPin, Phone, Mail, Clock];
+
+async function JalurLive() {
+  const items = await getJalurPublik();
+  return <Jalur items={items} />;
+}
+
+async function PengumumanLive() {
+  const items = await getPengumumanPublik();
+  return <Pengumuman items={items} />;
+}
 
 export default function LandingPage() {
   return (
@@ -100,10 +110,14 @@ export default function LandingPage() {
 
       <Profil />
       <ProgramStudi />
-      <Jalur />
+      <Suspense fallback={<Jalur />}>
+        <JalurLive />
+      </Suspense>
       <KalkulatorUkt />
       <Jadwal />
-      <Pengumuman />
+      <Suspense fallback={<Pengumuman />}>
+        <PengumumanLive />
+      </Suspense>
 
       {/* ----------------------------- FOOTER ----------------------------- */}
       <footer id="kontak" className="scroll-mt-16 bg-[#2F4A3B] text-white">

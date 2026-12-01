@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { MahasiswaShell } from "@/components/mahasiswa/shell";
 import { getDataMahasiswa } from "@/lib/data-mahasiswa";
 
@@ -15,7 +16,9 @@ export default function MahasiswaLayout({ children }) {
 }
 
 async function KontenMahasiswaLayout({ children }) {
-  const { mahasiswa, formulir } = await getDataMahasiswa();
+  const data = await getDataMahasiswa();
+  if (!data) redirect("/login");
+  const { mahasiswa, formulir } = data;
 
   return (
     <MahasiswaShell

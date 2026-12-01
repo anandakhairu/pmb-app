@@ -46,10 +46,10 @@ async function runQaTests() {
   let sampleFormId = null;
   await assertTest("3. Applicant Detail Retrieval by Form ID", async () => {
     const form = await prisma.formulirPendaftaran.findFirst({
-      where: { nomorPendaftaran: "PMB-2027-900004" }, // Dimas (REVISI)
+      where: { statusBerkas: "REVISI" },
       include: { mahasiswa: true, berkas: true },
     });
-    if (!form) throw new Error("Form PMB-2027-900004 not found");
+    if (!form) throw new Error("Form with status REVISI not found");
     sampleFormId = form.id;
   });
 

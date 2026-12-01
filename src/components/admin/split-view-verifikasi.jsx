@@ -10,13 +10,17 @@ import {
   Bell,
   Check,
   CheckCircle2,
+  Download,
+  ExternalLink,
   FileText,
+  GraduationCap,
   Loader2,
   RotateCw,
   Send,
   Sparkles,
   User,
   X,
+  XCircle,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
@@ -52,11 +56,20 @@ export function SplitViewVerifikasi({ pendaftar }) {
     return pendaftar.statusBerkas === "REVISI" ? "REVISI" : "TERVERIFIKASI";
   });
   const [catatanUmum, setCatatanUmum] = useState(pendaftar.catatanRevisi || "");
+
+  // State penetapan hasil kelulusan seleksi
+  const [statusKelulusan, setStatusKelulusan] = useState(() => {
+    return pendaftar.statusKelulusan || "BELUM_DITETAPKAN";
+  });
+  const [catatanKelulusan, setCatatanKelulusan] = useState(pendaftar.catatanKelulusan || "");
+
   const [kirimWebPush, setKirimWebPush] = useState(true);
   const [sedangSimpan, setSedangSimpan] = useState(false);
   const [notifSukses, setNotifSukses] = useState(null);
+  const [galatSimpan, setGalatSimpan] = useState(null);
 
-  const berkasAktif = pendaftar.berkas[berkasTerpilihIndex] || pendaftar.berkas[0];
+  const daftarBerkas = pendaftar.berkas || [];
+  const berkasAktif = daftarBerkas[berkasTerpilihIndex] || daftarBerkas[0] || null;
 
   function ubahStatusDokumen(dokumenId, statusBaru) {
     setStatusPerDokumen((prev) => {
@@ -72,6 +85,7 @@ export function SplitViewVerifikasi({ pendaftar }) {
       const adaRevisi = Object.values(updated).some((v) => v.status === "REVISI");
       if (adaRevisi) {
         setStatusFormulir("REVISI");
+        setStatusKelulusan("BELUM_DITETAPKAN");
       }
       return updated;
     });
@@ -89,14 +103,33 @@ export function SplitViewVerifikasi({ pendaftar }) {
 
   async function simpanVerifikasi(e) {
     e.preventDefault();
-    setSedangSimpan(true);
+    setGalatSimpan(null);
     setNotifSukses(null);
 
+    if (statusFormulir === "REVISI" && !catatanUmum.trim()) {
+      setGalatSimpan("Catatan revisi wajib diisi jika status formulir PERLU REVISI.");
+      return;
+    }
+
+    const dokRevisiTanpaCatatan = Object.values(statusPerDokumen).some(
+      (d) => d.status === "REVISI" && !d.catatan?.trim()
+    );
+    if (dokRevisiTanpaCatatan) {
+      setGalatSimpan("Setiap dokumen yang ditandai REVISI wajib diberi catatan perbaikan.");
+      return;
+    }
+
+    setSedangSimpan(true);
     try {
+      const kelulusanKirim =
+        statusFormulir === "TERVERIFIKASI" ? statusKelulusan : "BELUM_DITETAPKAN";
+
       const res = await simpanVerifikasiBerkasAction({
         formulirId: pendaftar.id,
         statusBerkas: statusFormulir,
-        catatanRevisi: statusFormulir === "REVISI" ? catatanUmum : null,
+        catatanRevisi: statusFormulir === "REVISI" ? catatanUmum.trim() : null,
+        statusKelulusan: kelulusanKirim,
+        catatanKelulusan: kelulusanKirim !== "BELUM_DITETAPKAN" ? catatanKelulusan.trim() : null,
         hasilPerBerkas: statusPerDokumen,
         kirimNotifikasi: kirimWebPush,
       });
@@ -107,16 +140,14 @@ export function SplitViewVerifikasi({ pendaftar }) {
 
       setNotifSukses({
         status: statusFormulir,
-        pesan:
-          statusFormulir === "TERVERIFIKASI"
-            ? "Berkas berhasil diverifikasi dan dinyatakan VALID di database PostgreSQL."
-            : "Permintaan revisi berkas berhasil disimpan ke database PostgreSQL.",
+        statusKelulusan: kelulusanKirim,
+        pesan: `Keputusan formulir (${statusFormulir}) dan kelulusan (${kelulusanKirim}) berhasil disimpan ke database.`,
         webPushSent: kirimWebPush,
       });
 
       router.refresh();
     } catch (err) {
-      alert("Gagal menyimpan verifikasi: " + err.message);
+      setGalatSimpan(err.message || "Gagal menyimpan verifikasi.");
     } finally {
       setSedangSimpan(false);
     }
@@ -179,15 +210,45 @@ export function SplitViewVerifikasi({ pendaftar }) {
         </div>
       )}
 
+      {/* ----------------------------- ALERT GALAT ----------------------------- */}
+      {galatSimpan && (
+        <div
+          role="alert"
+          className="flex items-start justify-between rounded-2xl border border-rose-300 bg-rose-50/90 p-4 text-sm text-rose-900"
+        >
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="size-5 shrink-0 text-rose-600 mt-0.5" />
+            <p className="font-semibold">{galatSimpan}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setGalatSimpan(null)}
+            className="text-rose-700 hover:text-rose-900"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+      )}
+
       {/* ----------------------------- SPLIT VIEW LAYOUT ----------------------------- */}
       <div className="grid gap-6 lg:grid-cols-12 items-start">
         {/* ========================================================================= */}
         {/* SISI KIRI: DOCUMENT VIEWER (7 KOLOM)                                      */}
         {/* ========================================================================= */}
         <div className="lg:col-span-7 space-y-4">
+          {!berkasAktif ? (
+            <div className="flex min-h-[420px] flex-col items-center justify-center gap-3 rounded-2xl border border-neutral-200/80 bg-white p-10 text-center shadow-xs">
+              <FileText className="size-12 text-neutral-300" />
+              <p className="text-base font-bold text-neutral-800">Belum ada berkas yang diunggah</p>
+              <p className="max-w-sm text-xs text-neutral-500">
+                Calon mahasiswa ini belum mengunggah dokumen persyaratan apa pun (status formulir: {pendaftar.statusBerkas}).
+              </p>
+            </div>
+          ) : (
+          <>
           {/* TAB DAFTAR BERKAS */}
           <div className="flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-neutral-200/80 bg-white p-1.5 shadow-xs">
-            {pendaftar.berkas.map((b, idx) => {
+            {daftarBerkas.map((b, idx) => {
               const aktif = idx === berkasTerpilihIndex;
               const statusDokumen = statusPerDokumen[b.id]?.status || b.statusVerifikasi;
 
@@ -237,6 +298,18 @@ export function SplitViewVerifikasi({ pendaftar }) {
               </div>
 
               <div className="flex items-center gap-1.5">
+                {berkasAktif.previewUrl && berkasAktif.previewUrl !== "/admitra-mark.png" && (
+                  <a
+                    href={berkasAktif.directUrl || berkasAktif.previewUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1.5 rounded-lg bg-neutral-800 px-2.5 py-1 text-xs text-neutral-200 hover:bg-neutral-700 hover:text-white transition-colors mr-2 cursor-pointer"
+                    title="Buka dokumen di tab browser baru"
+                  >
+                    <ExternalLink className="size-3.5" />
+                    <span>Buka Tab Baru</span>
+                  </a>
+                )}
                 <button
                   type="button"
                   title="Perbesar"
@@ -276,37 +349,82 @@ export function SplitViewVerifikasi({ pendaftar }) {
             </div>
 
             {/* PREVIEW CONTAINER */}
-            <div className="relative flex flex-1 items-center justify-center p-6 overflow-auto bg-neutral-950">
-              <div
-                style={{
-                  transform: `scale(${zoomLevel}) rotate(${rotasi}deg)`,
-                  transition: "transform 0.15s ease-out",
-                }}
-                className="max-w-full max-h-full flex items-center justify-center"
-              >
-                {berkasAktif.previewUrl ? (
-                  <div className="relative rounded-lg shadow-2xl overflow-hidden border border-neutral-700 bg-white">
-                    <Image
-                      src={berkasAktif.previewUrl}
-                      alt={berkasAktif.namaFile}
-                      width={600}
-                      height={800}
-                      className="max-h-[500px] w-auto object-contain"
-                      unoptimized
-                    />
-                  </div>
-                ) : (
+            <div className="relative flex flex-1 items-center justify-center p-4 overflow-auto bg-neutral-950 min-h-[520px]">
+              {(() => {
+                const isPdf =
+                  berkasAktif.mimeType === "application/pdf" ||
+                  berkasAktif.namaFile?.toLowerCase().endsWith(".pdf") ||
+                  berkasAktif.storagePath?.toLowerCase().endsWith(".pdf");
+
+                const hasRealFile =
+                  berkasAktif.previewUrl && berkasAktif.previewUrl !== "/admitra-mark.png";
+
+                if (isPdf && hasRealFile) {
+                  return (
+                    <div className="w-full h-full min-h-[540px] flex flex-col">
+                      <object
+                        data={berkasAktif.previewUrl}
+                        type="application/pdf"
+                        className="w-full h-[540px] rounded-xl border border-neutral-700 bg-white"
+                      >
+                        <iframe
+                          src={berkasAktif.previewUrl}
+                          className="w-full h-[540px] rounded-xl border border-neutral-700 bg-white"
+                          title={berkasAktif.namaFile}
+                        >
+                          <div className="p-8 text-center text-neutral-400 flex flex-col items-center justify-center gap-2">
+                            <FileText className="size-10 text-neutral-500" />
+                            <p className="text-sm font-semibold">Pratinjau Dokumen PDF</p>
+                            <a
+                              href={berkasAktif.directUrl || berkasAktif.previewUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-emerald-400 underline font-bold text-xs"
+                            >
+                              Buka Dokumen PDF di Tab Baru
+                            </a>
+                          </div>
+                        </iframe>
+                      </object>
+                    </div>
+                  );
+                }
+
+                if (hasRealFile) {
+                  return (
+                    <div
+                      style={{
+                        transform: `scale(${zoomLevel}) rotate(${rotasi}deg)`,
+                        transition: "transform 0.15s ease-out",
+                      }}
+                      className="max-w-full max-h-full flex items-center justify-center"
+                    >
+                      <div className="relative rounded-lg shadow-2xl overflow-hidden border border-neutral-700 bg-white">
+                        <img
+                          src={berkasAktif.previewUrl}
+                          alt={berkasAktif.namaFile}
+                          className="max-h-[500px] max-w-full w-auto h-auto object-contain"
+                        />
+                      </div>
+                    </div>
+                  );
+                }
+
+                return (
                   <div className="flex flex-col items-center justify-center gap-3 p-12 text-center text-neutral-400">
                     <FileText className="size-16 text-neutral-600" />
                     <p className="text-sm font-semibold text-neutral-200">
-                      Pratinjau Dokumen PDF
+                      Dokumen Belum Tersedia di Storage Fisik
                     </p>
-                    <p className="text-xs text-neutral-500 max-w-xs">
-                      Dokumen disimpan secara privat di Supabase Storage / R2 (Path: {berkasAktif.storagePath})
+                    <p className="text-xs text-neutral-500 max-w-sm font-mono">
+                      Storage Path: {berkasAktif.storagePath || "-"}
+                    </p>
+                    <p className="text-[11px] text-neutral-500 max-w-xs mt-1">
+                      (Catatan: Berkas seed demo database tidak memiliki file biner di Supabase Storage. File fisik otomatis tampil untuk pendaftar riil yang mengunggah via portal).
                     </p>
                   </div>
-                )}
-              </div>
+                );
+              })()}
             </div>
 
             {/* BOTTOM INFO BAR */}
@@ -317,6 +435,8 @@ export function SplitViewVerifikasi({ pendaftar }) {
               </span>
             </div>
           </div>
+          </>
+          )}
         </div>
 
         {/* ========================================================================= */}
@@ -355,6 +475,7 @@ export function SplitViewVerifikasi({ pendaftar }) {
           </Card>
 
           {/* CHECKLIST VERIFIKASI DOKUMEN AKTIF */}
+          {berkasAktif && (
           <Card className="rounded-2xl border-neutral-200/80 bg-white shadow-xs">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-bold text-neutral-900">
@@ -402,8 +523,30 @@ export function SplitViewVerifikasi({ pendaftar }) {
                   />
                 </div>
               )}
+
+              {berkasAktif.hasilOcr && typeof berkasAktif.hasilOcr === "object" && Object.keys(berkasAktif.hasilOcr).length > 0 && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5 space-y-2 mt-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-900">
+                    <Sparkles className="size-3.5 text-emerald-600" />
+                    <span>Ekstraksi AI OCR (Vision Model)</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-[11px]">
+                    {Object.entries(berkasAktif.hasilOcr).map(([k, v]) => (
+                      <div key={k} className="rounded-lg border border-emerald-100 bg-white/90 p-2">
+                        <span className="text-[10px] uppercase font-bold text-neutral-400 block tracking-wider">
+                          {k}
+                        </span>
+                        <span className="font-semibold text-neutral-800 break-words block mt-0.5">
+                          {typeof v === "object" ? JSON.stringify(v) : String(v ?? "-")}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
+          )}
 
           {/* FORM KEPUTUSAN FINAL & WEB PUSH */}
           <form onSubmit={simpanVerifikasi} className="rounded-2xl border border-neutral-200/80 bg-white p-5 shadow-xs space-y-5">
@@ -437,7 +580,10 @@ export function SplitViewVerifikasi({ pendaftar }) {
 
               <button
                 type="button"
-                onClick={() => setStatusFormulir("REVISI")}
+                onClick={() => {
+                  setStatusFormulir("REVISI");
+                  setStatusKelulusan("BELUM_DITETAPKAN");
+                }}
                 className={`rounded-xl border p-3 text-left transition-all ${
                   statusFormulir === "REVISI"
                     ? "border-amber-500 bg-amber-50 text-amber-950 font-bold ring-2 ring-amber-500/20"
@@ -456,15 +602,118 @@ export function SplitViewVerifikasi({ pendaftar }) {
 
             <div className="space-y-1.5">
               <Label htmlFor="catatanUmum" className="text-xs font-semibold text-neutral-700">
-                Catatan Panitia untuk Mahasiswa
+                Catatan Panitia untuk Mahasiswa (Revisi / Dokumen)
               </Label>
               <Textarea
                 id="catatanUmum"
                 value={catatanUmum}
                 onChange={(e) => setCatatanUmum(e.target.value)}
                 placeholder="Tuliskan catatan arahan atau panduan perbaikan berkas..."
-                className="h-20 rounded-xl text-xs"
+                className="h-18 rounded-xl text-xs"
               />
+            </div>
+
+            {/* ----------------- PENETAPAN HASIL KELULUSAN SELEKSI ----------------- */}
+            <div className="pt-4 border-t border-neutral-100 space-y-3">
+              <div>
+                <h3 className="text-sm font-extrabold text-neutral-900 flex items-center gap-2">
+                  <GraduationCap className="size-4 text-[#4B6E5A]" />
+                  Penetapan Hasil Seleksi (Kelulusan)
+                </h3>
+                <p className="text-xs text-neutral-500 mt-0.5">
+                  {pendaftar.prodi.fakultas} • <strong>{pendaftar.prodi.nama} ({pendaftar.prodi.jenjang})</strong>
+                </p>
+                {pendaftar.kuotaProdi && (
+                  <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                    <span className="rounded-md bg-neutral-100 px-2 py-0.5 text-neutral-700">
+                      SNBP 20%: {pendaftar.kuotaProdi.terisiJalur.SNBP}/{pendaftar.kuotaProdi.kuotaJalur.SNBP}
+                    </span>
+                    <span className="rounded-md bg-neutral-100 px-2 py-0.5 text-neutral-700">
+                      SNBT 40%: {pendaftar.kuotaProdi.terisiJalur.SNBT}/{pendaftar.kuotaProdi.kuotaJalur.SNBT}
+                    </span>
+                    <span className="rounded-md bg-[#4B6E5A]/15 px-2 py-0.5 text-[#2F4A3B]">
+                      Mandiri Rapor 40%: {pendaftar.kuotaProdi.terisiJalur.MANDIRI_RAPOR}/{pendaftar.kuotaProdi.kuotaJalur.MANDIRI_RAPOR} (Sisa {pendaftar.kuotaProdi.sisaMandiri})
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={statusFormulir !== "TERVERIFIKASI"}
+                  onClick={() => setStatusKelulusan("LULUS")}
+                  className={`rounded-xl border p-3 text-left transition-all ${
+                    statusFormulir !== "TERVERIFIKASI"
+                      ? "cursor-not-allowed opacity-50 border-neutral-200 bg-neutral-50 text-neutral-400"
+                      : statusKelulusan === "LULUS"
+                      ? "cursor-pointer border-emerald-600 bg-emerald-50 text-emerald-950 font-bold ring-2 ring-emerald-500/20"
+                      : "cursor-pointer border-neutral-200 hover:bg-neutral-50 text-neutral-600"
+                  }`}
+                >
+                  <div className="flex items-center justify-between text-xs font-bold">
+                    <span>🎉 LULUS (DITERIMA)</span>
+                    {statusKelulusan === "LULUS" && <CheckCircle2 className="size-4 text-emerald-600" />}
+                  </div>
+                  <p className="mt-1 text-[11px] text-neutral-500 font-normal">
+                    Diterima di program studi pilihan
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={statusFormulir !== "TERVERIFIKASI"}
+                  onClick={() => setStatusKelulusan("TIDAK_LULUS")}
+                  className={`rounded-xl border p-3 text-left transition-all ${
+                    statusFormulir !== "TERVERIFIKASI"
+                      ? "cursor-not-allowed opacity-50 border-neutral-200 bg-neutral-50 text-neutral-400"
+                      : statusKelulusan === "TIDAK_LULUS"
+                      ? "cursor-pointer border-rose-600 bg-rose-50 text-rose-950 font-bold ring-2 ring-rose-500/20"
+                      : "cursor-pointer border-neutral-200 hover:bg-neutral-50 text-neutral-600"
+                  }`}
+                >
+                  <div className="flex items-center justify-between text-xs font-bold">
+                    <span>TIDAK LOLOS</span>
+                    {statusKelulusan === "TIDAK_LULUS" && <XCircle className="size-4 text-rose-600" />}
+                  </div>
+                  <p className="mt-1 text-[11px] text-neutral-500 font-normal">
+                    Belum memenuhi kriteria seleksi
+                  </p>
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between pt-0.5 text-[11px]">
+                <span className="text-neutral-500">
+                  Status saat ini:{" "}
+                  <strong className={statusKelulusan === "LULUS" ? "text-emerald-700" : statusKelulusan === "TIDAK_LULUS" ? "text-rose-700" : "text-neutral-700"}>
+                    {statusKelulusan === "LULUS" ? "LULUS (DITERIMA)" : statusKelulusan === "TIDAK_LULUS" ? "TIDAK LOLOS" : "Belum Ditetapkan"}
+                  </strong>
+                </span>
+                {statusKelulusan !== "BELUM_DITETAPKAN" && (
+                  <button
+                    type="button"
+                    onClick={() => setStatusKelulusan("BELUM_DITETAPKAN")}
+                    className="text-neutral-400 hover:text-neutral-700 underline cursor-pointer"
+                  >
+                    Reset pilihan
+                  </button>
+                )}
+              </div>
+
+              {statusKelulusan !== "BELUM_DITETAPKAN" && (
+                <div className="space-y-1.5 pt-1 animate-in fade-in">
+                  <Label htmlFor="catatanKelulusan" className="text-xs font-semibold text-neutral-700">
+                    Catatan Keputusan Kelulusan / Arahan Registrasi
+                  </Label>
+                  <Textarea
+                    id="catatanKelulusan"
+                    value={catatanKelulusan}
+                    onChange={(e) => setCatatanKelulusan(e.target.value)}
+                    placeholder="Contoh: Selamat diterima di Prodi Teknik Informatika! Registrasi ulang dibuka mulai 1 Agustus 2027..."
+                    className="h-18 rounded-xl text-xs"
+                  />
+                </div>
+              )}
             </div>
 
             {/* TOGGLE WEB PUSH NOTIFICATION (SYARAT WAJIB TEKNIS) */}

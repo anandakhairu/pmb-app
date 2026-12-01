@@ -37,26 +37,30 @@ export function NotifikasiWebPushPrompt({
   const [pesan, setPesan] = useState(null);
 
   useEffect(() => {
-    if (typeof window === "undefined" || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+    if (
+      typeof window === "undefined" ||
+      !("serviceWorker" in navigator) ||
+      !("PushManager" in window) ||
+      typeof Notification === "undefined"
+    ) {
       return;
     }
 
     let active = true;
-    navigator.serviceWorker.ready.then(async (reg) => {
-      if (!active) return;
-      setDidukung(true);
-      setIzin(Notification.permission);
-
-      try {
+    navigator.serviceWorker
+      .getRegistration("/sw.js")
+      .then(async (reg) => {
+        if (!active) return;
+        setDidukung(true);
+        setIzin(Notification.permission);
+        if (!reg) return;
         const sub = await reg.pushManager.getSubscription();
         if (sub && active) {
           const status = await cekStatusPerangkatAction(sub.endpoint);
           if (active) setTerdaftar(status.terdaftar);
         }
-      } catch {
-        // ignore
-      }
-    });
+      })
+      .catch(() => {});
 
     return () => {
       active = false;
@@ -102,14 +106,13 @@ export function NotifikasiWebPushPrompt({
         throw new Error("Kunci enkripsi browser tidak lengkap.");
       }
 
-      // 5. Simpan ke database PostgreSQL via Server Action
+      // 5. Simpan ke database PostgreSQL via Server Action (identitas diambil dari sesi server)
       const res = await daftarkanPerangkatAction({
         endpoint: subscription.endpoint,
         p256dh: rawSub.keys.p256dh,
         authKey: rawSub.keys.auth,
         userAgent: navigator.userAgent,
         userType,
-        userId,
       });
 
       if (!res.success) {
@@ -136,7 +139,7 @@ export function NotifikasiWebPushPrompt({
       const reg = await navigator.serviceWorker.ready;
       const sub = await reg.pushManager.getSubscription();
       if (sub) {
-        await hapusPerangkatAction(sub.endpoint);
+        await hapusPerangkatAction(sub.endpoint, userType);
         await sub.unsubscribe();
       }
       setTerdaftar(false);

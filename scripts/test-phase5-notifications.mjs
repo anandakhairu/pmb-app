@@ -179,14 +179,32 @@ async function runPhase5Tests() {
     if (!form) throw new Error("No form found");
     const prevStatus = form.statusBerkas;
 
-    const res = await finalisasiPendaftaranAction(form.id);
-    if (!res.success) throw new Error("finalisasiPendaftaranAction failed: " + res.error);
-
-    // Revert status back to baseline to prevent breaking subsequent E2E assertions
-    await prisma.formulirPendaftaran.update({
-      where: { id: form.id },
-      data: { statusBerkas: prevStatus },
+    const revisedDoc = await prisma.berkasDokumen.findFirst({
+      where: { formulirId: form.id, statusVerifikasi: "REVISI" },
     });
+    if (revisedDoc) {
+      await prisma.berkasDokumen.update({
+        where: { id: revisedDoc.id },
+        data: { statusVerifikasi: "MENUNGGU" },
+      });
+    }
+
+    try {
+      const res = await finalisasiPendaftaranAction(form.id);
+      if (!res.success) throw new Error("finalisasiPendaftaranAction failed: " + res.error);
+    } finally {
+      // Revert status back to baseline to prevent breaking subsequent E2E assertions
+      if (revisedDoc) {
+        await prisma.berkasDokumen.update({
+          where: { id: revisedDoc.id },
+          data: { statusVerifikasi: "REVISI" },
+        });
+      }
+      await prisma.formulirPendaftaran.update({
+        where: { id: form.id },
+        data: { statusBerkas: prevStatus },
+      });
+    }
   });
 
   // 10. Clean Up QA Transient Test Records

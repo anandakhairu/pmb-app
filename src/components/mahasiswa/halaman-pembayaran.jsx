@@ -22,9 +22,9 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { bayarTagihanPendaftaranAction } from "@/lib/server/actions";
+import { bayarTagihanPendaftaranAction, terbitkanUlangTagihanAction } from "@/lib/server/actions";
 import { cn } from "@/lib/utils";
-import { rupiah } from "@/lib/pendaftaran";
+import { rupiah, sisaWaktu } from "@/lib/pendaftaran";
 
 
 const METODE_BANK = [
@@ -54,17 +54,49 @@ const METODE_BANK = [
   },
 ];
 
-export function HalamanPembayaran({ formulir, tagihan }) {
+export function HalamanPembayaran({ formulir, tagihan, namaLengkap }) {
   const router = useRouter();
   const [metodeAktif, setMetodeAktif] = useState("MANDIRI");
   const [salinStatus, setSalinStatus] = useState(false);
   const [memproses, setMemproses] = useState(false);
   const [galat, setGalat] = useState(null);
+  const [waktuRef] = useState(() => Date.now());
+
+  if (!tagihan) {
+    const gratis = Number(formulir.jalur?.biayaPendaftaran || 0) === 0 && !String(formulir.id).startsWith("draft-");
+    return (
+      <div className="rounded-2xl border border-neutral-200 bg-white p-6 sm:p-8 space-y-4">
+        <div className="flex items-start gap-4">
+          <AlertCircle className="mt-1 size-6 shrink-0 text-[#4B6E5A]" />
+          <div>
+            <h2 className="text-lg font-extrabold text-neutral-900">
+              {gratis ? "Jalur ini bebas biaya pendaftaran" : "Tagihan belum diterbitkan"}
+            </h2>
+            <p className="mt-1 text-sm text-neutral-600">
+              {gratis
+                ? "Jalur seleksi yang Anda pilih tidak memerlukan pembayaran. Silakan langsung unggah berkas persyaratan."
+                : "Pilih jalur seleksi dan program studi terlebih dahulu agar sistem menerbitkan rincian tagihan pendaftaran Anda."}
+            </p>
+          </div>
+        </div>
+        <Link
+          href={gratis ? "/dashboard/berkas" : "/dashboard/jalur"}
+          className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#4B6E5A] px-6 text-sm font-bold text-white hover:bg-[#5C836A]"
+        >
+          {gratis ? "Lanjut ke Unggah Berkas" : "Pilih Jalur & Program Studi"}
+          <ArrowRight className="size-4" />
+        </Link>
+      </div>
+    );
+  }
 
   const bankTerpilih = METODE_BANK.find((m) => m.id === metodeAktif) || METODE_BANK[0];
-  const isLunas = tagihan?.status === "LUNAS";
-  const isMenunggu = tagihan?.status === "MENUNGGU_KONFIRMASI";
-  const nominalBiaya = tagihan?.nominal ? Number(tagihan.nominal) : 300_000;
+  const isLunas = tagihan.status === "LUNAS";
+  const isMenunggu = tagihan.status === "MENUNGGU_KONFIRMASI";
+  const isKedaluwarsa =
+    !isLunas &&
+    (tagihan.status === "KEDALUWARSA" || new Date(tagihan.jatuhTempo).getTime() <= waktuRef);
+  const nominalBiaya = Number(tagihan.nominal ?? 0);
 
   function salinNomor(teks) {
     if (navigator?.clipboard) {
@@ -79,8 +111,7 @@ export function HalamanPembayaran({ formulir, tagihan }) {
     setGalat(null);
     try {
       const res = await bayarTagihanPendaftaranAction({
-        tagihanId: tagihan?.id,
-        formulirId: formulir.id,
+        tagihanId: tagihan.id,
         metode: "TRANSFER_BANK",
       });
 
@@ -91,6 +122,22 @@ export function HalamanPembayaran({ formulir, tagihan }) {
       router.refresh();
     } catch (err) {
       setGalat(err.message || "Gagal melakukan konfirmasi pembayaran.");
+    } finally {
+      setMemproses(false);
+    }
+  }
+
+  async function handleTerbitkanUlang() {
+    setMemproses(true);
+    setGalat(null);
+    try {
+      const res = await terbitkanUlangTagihanAction();
+      if (!res.success) {
+        throw new Error(res.error || "Gagal menerbitkan ulang tagihan.");
+      }
+      router.refresh();
+    } catch (err) {
+      setGalat(err.message || "Gagal menerbitkan ulang tagihan.");
     } finally {
       setMemproses(false);
     }
@@ -127,6 +174,27 @@ export function HalamanPembayaran({ formulir, tagihan }) {
             <ArrowRight className="size-4.5" />
           </Link>
         </div>
+      ) : isKedaluwarsa ? (
+        <div className="flex flex-col gap-4 rounded-2xl border border-rose-200 bg-rose-50/70 p-6 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-4">
+            <AlertCircle className="mt-1 size-6 shrink-0 text-rose-600" />
+            <div>
+              <h2 className="text-lg font-extrabold text-rose-950">Tagihan Pembayaran Kedaluwarsa</h2>
+              <p className="mt-1 text-sm text-rose-800">
+                Batas waktu pembayaran 24 jam telah berakhir. Terbitkan tagihan baru untuk melanjutkan pendaftaran.
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            onClick={handleTerbitkanUlang}
+            disabled={memproses}
+            className="h-11 shrink-0 rounded-xl bg-[#4B6E5A] px-6 text-sm font-bold text-white hover:bg-[#5C836A]"
+          >
+            {memproses ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+            Terbitkan Tagihan Baru
+          </Button>
+        </div>
       ) : isMenunggu ? (
         <div className="flex items-start gap-4 rounded-2xl border border-sky-200 bg-sky-50/70 p-6">
           <Clock className="mt-1 size-6 shrink-0 text-sky-600" />
@@ -148,7 +216,7 @@ export function HalamanPembayaran({ formulir, tagihan }) {
                 Menunggu Pembayaran Biaya Pendaftaran
               </h2>
               <Badge variant="outline" className="border-amber-300 bg-amber-100 text-amber-900 font-semibold">
-                Tenggat: 24 Jam
+                Sisa: {sisaWaktu(tagihan.jatuhTempo, waktuRef)}
               </Badge>
             </div>
             <p className="mt-1 text-sm text-amber-800">
@@ -204,7 +272,7 @@ export function HalamanPembayaran({ formulir, tagihan }) {
         </div>
 
         {/* METODE PEMBAYARAN DAN PETUNJUK TRANSFER */}
-        {!isLunas && (
+        {!isLunas && !isKedaluwarsa && (
           <div className="mt-10 border-t border-neutral-100 pt-8 space-y-6">
             <h4 className="text-base font-extrabold text-neutral-900">
               Pilih Virtual Account Bank
@@ -240,7 +308,7 @@ export function HalamanPembayaran({ formulir, tagihan }) {
                   {bankTerpilih.nomor}
                 </p>
                 <p className="mt-1 text-xs text-neutral-600">
-                  Nama Akun: <strong>PMB ADMITRA - {formulir.mahasiswa?.namaLengkap}</strong>
+                  Nama Akun: <strong>PMB ADMITRA - {namaLengkap || "Calon Mahasiswa"}</strong>
                 </p>
               </div>
 
@@ -274,7 +342,7 @@ export function HalamanPembayaran({ formulir, tagihan }) {
                 <li>Buka aplikasi Mobile Banking bank Anda (Mandiri Livin, BCA Mobile, BNI Mobile, atau BRImo).</li>
                 <li>Pilih menu <strong>Bayar / Transfer</strong> lalu pilih <strong>Virtual Account</strong>.</li>
                 <li>Masukkan nomor Virtual Account di atas ({bankTerpilih.nomor}).</li>
-                <li>Periksa detail tagihan: pastikan nama pendaftar dan total tagihan (Rp 300.000) sesuai.</li>
+                <li>Periksa detail tagihan: pastikan nama pendaftar dan total tagihan ({rupiah(nominalBiaya)}) sesuai.</li>
                 <li>Konfirmasi pembayaran dan masukkan PIN Anda. Pembayaran akan terverifikasi secara otomatis.</li>
               </ol>
             </div>

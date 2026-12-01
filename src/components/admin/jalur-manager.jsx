@@ -8,14 +8,26 @@ import { toggleJalurPendaftaranAction } from "@/lib/server/actions";
 function getPeriodeJalur(kode) {
   switch (kode) {
     case "SNBP":
-      return "Ditutup (Lewat Tanggal 15 Feb 2026)";
+      return "Ditutup (Kuota 20% Terisi)";
     case "SNBT":
-      return "Ditutup (Lewat Tanggal 30 Mar 2026)";
-    case "MANDIRI":
+      return "Ditutup (Kuota 40% Terisi)";
     case "MANDIRI_RAPOR":
-      return "Dibuka s.d. 30 Jun 2027";
+      return "Dibuka s.d. 30 Jun 2027 (Sisa Kuota 40%)";
     default:
       return "Sesuai Kalender Akademik";
+  }
+}
+
+function getDeskripsiSingkat(kode) {
+  switch (kode) {
+    case "SNBP":
+      return "Seleksi Prestasi Nasional — Alokasi kuota 20%";
+    case "SNBT":
+      return "Seleksi Nasional Berbasis Tes — Alokasi kuota 40%";
+    case "MANDIRI_RAPOR":
+      return "Evaluasi Nilai Rapor Semester 1–5 — Alokasi kuota 40%";
+    default:
+      return "Jalur Seleksi Resmi PMB";
   }
 }
 
@@ -44,9 +56,7 @@ export function JalurManager({ initialJalur }) {
 
       if (res.success) {
         setPesanSukses(
-          `Pendaftaran ${kode === "MANDIRI" ? "Seleksi Mandiri" : kode} berhasil ${
-            statusBaru ? "DIBUKA" : "DITUTUP"
-          }!`
+          `Pendaftaran ${kode} berhasil ${statusBaru ? "DIBUKA" : "DITUTUP"}!`
         );
       } else {
         // Revert on failure
@@ -77,7 +87,7 @@ export function JalurManager({ initialJalur }) {
               Jalur Pendaftaran & Buka/Tutup Seleksi
             </h2>
             <p className="text-xs text-neutral-500">
-              Admin dapat membuka atau menutup pendaftaran jalur (SNBP, SNBT, dan Seleksi Mandiri) secara langsung
+              3 jalur resmi PMB: SNBP (20%), SNBT (40%), dan Seleksi Mandiri Nilai Rapor (40%)
             </p>
           </div>
         </div>
@@ -119,14 +129,15 @@ export function JalurManager({ initialJalur }) {
                     {jalur.kode}
                   </td>
                   <td className="py-4 px-3">
-                    <p className="font-semibold text-neutral-900">{jalur.nama}</p>
-                    <p className="text-xs text-neutral-500">
-                      {jalur.kode === "MANDIRI"
-                        ? "Ujian Mandiri CBT Kampus & Verifikasi Berkas"
-                        : jalur.kode === "SNBP"
-                        ? "Penilaian Rapor & Sertifikat Prestasi"
-                        : "Ujian Tulis Berbasis Komputer Nasional"}
-                    </p>
+                    <div className="flex items-center gap-2">
+                      <p className="font-semibold text-neutral-900">{jalur.nama}</p>
+                      {jalur.persenKuota ? (
+                        <Badge variant="outline" className="font-mono text-[10px] font-bold">
+                          Kuota {jalur.persenKuota}%
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <p className="text-xs text-neutral-500">{getDeskripsiSingkat(jalur.kode)}</p>
                   </td>
                   <td className="py-4 px-3">
                     <div className="flex items-center gap-1.5 font-bold text-neutral-800 text-xs">

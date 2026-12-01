@@ -9,8 +9,22 @@
 export const BIAYA_PENDAFTARAN = 300_000;
 export const TENGGAT_TAGIHAN_JAM = 24;
 
-/** Jumlah tagihan aktif yang boleh ada per formulir (lihat uq_tagihan_aktif_per_formulir). */
-export const MAKS_TAGIHAN_KETAT = 3;
+export const JALUR_RESMI = ["SNBP", "SNBT", "MANDIRI_RAPOR"];
+
+export const KUOTA_JALUR_PERSEN = {
+  SNBP: 0.2,
+  SNBT: 0.4,
+  MANDIRI_RAPOR: 0.4,
+};
+
+/** Pecah kuota total prodi menjadi SNBP 20%, SNBT 40%, dan Mandiri Rapor 40%. */
+export function hitungKuotaJalur(kuotaTotal) {
+  const total = Math.max(0, Number(kuotaTotal) || 0);
+  const SNBP = Math.round(total * KUOTA_JALUR_PERSEN.SNBP);
+  const SNBT = Math.round(total * KUOTA_JALUR_PERSEN.SNBT);
+  const MANDIRI_RAPOR = Math.max(0, total - SNBP - SNBT);
+  return { total, SNBP, SNBT, MANDIRI_RAPOR };
+}
 
 /** Metadata dokumen yang ditampilkan di UI. `wajibBila` kosong = selalu wajib. */
 export const KATALOG_DOKUMEN = [
@@ -34,12 +48,6 @@ export const KATALOG_DOKUMEN = [
     nama: "Rapor semester 1 sampai 5",
     petunjuk: "Gabungkan semua halaman rapor dalam satu PDF. Wajib untuk jalur Mandiri Rapor.",
     wajibBila: ["MANDIRI_RAPOR"],
-  },
-  {
-    jenis: "SERTIFIKAT_UTBK",
-    nama: "Sertifikat atau skor UTBK",
-    petunjuk: "Unggah sertifikat UTBK yang masih berlaku. Wajib untuk jalur Mandiri UTBK.",
-    wajibBila: ["MANDIRI_UTBK"],
   },
   {
     jenis: "SURAT_KETERANGAN_PENGHASILAN",

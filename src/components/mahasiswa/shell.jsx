@@ -119,13 +119,7 @@ function ProfilPengguna({ nama, nomor }) {
                 await supabase.auth.signOut();
               }
             } catch {}
-            try {
-              localStorage.removeItem("pmb_session");
-              window.dispatchEvent(new Event("pmb_session_event"));
-            } catch {}
-            document.cookie = "pmb_session=; path=/; max-age=0;";
-            router.push("/login");
-            router.refresh();
+            window.location.href = "/login";
           }}
           className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 text-xs font-semibold text-neutral-600 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
         >

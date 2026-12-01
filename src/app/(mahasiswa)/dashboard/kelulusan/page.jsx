@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowRight, Hourglass, Info, Lock } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { TombolCetak } from "@/components/mahasiswa/tombol-cetak";
@@ -51,7 +52,9 @@ export default function KelulusanPage() {
 }
 
 async function KontenKelulusan() {
-  const { mahasiswa, formulir } = await getDataMahasiswa();
+  const data = await getDataMahasiswa();
+  if (!data) redirect("/login");
+  const { mahasiswa, formulir } = data;
   const { statusBerkas, statusKelulusan, prodi, jalur } = formulir;
   const registrasi = JADWAL.find((j) => j.tahap.toLowerCase().includes("registrasi ulang"));
 
@@ -156,21 +159,18 @@ async function KontenKelulusan() {
     );
   }
 
-  /* 4. Cadangan atau tidak lulus */
-  const cadangan = statusKelulusan === "CADANGAN";
+  /* 4. Tidak lolos seleksi */
   return (
     <div>
       <Judul>Hasil seleksi</Judul>
       <KotakInfo
         ikon={Info}
-        judul={cadangan ? "Kamu masuk daftar cadangan" : "Kamu belum lolos seleksi kali ini"}
+        judul="Kamu belum lolos seleksi kali ini"
         isi={
           formulir.catatanKelulusan ??
-          (cadangan
-            ? "Panitia akan menghubungi bila ada kursi kosong."
-            : "Terima kasih sudah mendaftar. Kamu bisa mengikuti jalur lain yang masih dibuka.")
+          "Terima kasih sudah mendaftar. Kamu bisa mengikuti jalur seleksi lain yang masih dibuka."
         }
-        aksi={cadangan ? undefined : { href: "/#jalur", label: "Lihat jalur yang masih dibuka" }}
+        aksi={{ href: "/#jalur", label: "Lihat jalur yang masih dibuka" }}
       />
     </div>
   );

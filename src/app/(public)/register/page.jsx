@@ -81,7 +81,8 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
-      const { email, password, namaLengkap, noWa } = parsed.data;
+      const email = parsed.data.email.toLowerCase();
+      const { password, namaLengkap, noWa } = parsed.data;
       let authUserId = null;
 
       // 1. Jika Supabase Auth aktif, daftarkan akun ke auth.users

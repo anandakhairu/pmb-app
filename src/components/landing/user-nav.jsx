@@ -10,65 +10,49 @@ import {
   LayoutDashboard,
   LogOut,
   MessageSquareText,
-  Sliders,
   User,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { createClient } from "@/lib/supabase/client";
 
-function getActiveSession() {
-  if (typeof window === "undefined") return null;
-  try {
-    const local = localStorage.getItem("pmb_session");
-    if (local) return JSON.parse(local);
-  } catch {}
-  try {
-    const match = document.cookie.match(/(?:^|;\s*)pmb_session=([^;]+)/);
-    if (match) return JSON.parse(decodeURIComponent(match[1]));
-  } catch {}
-  return null;
-}
-
-export function UserNav() {
+function useSessionUser() {
   const [user, setUser] = useState(null);
-  const [menuBuka, setMenuBuka] = useState(false);
-  const dropdownRef = useRef(null);
 
   useEffect(() => {
     let batalkan = false;
 
-    const sync = async () => {
-      const active = getActiveSession();
-      if (!batalkan) setUser(active);
-
-      // Sinkronkan nama lengkap asli sesuai ijazah/database jika ada email aktif
-      if (active?.email) {
-        try {
-          const { ambilProfilPenggunaAction } = await import("@/lib/server/actions");
-          const profil = await ambilProfilPenggunaAction(active.email);
-          if (!batalkan && profil?.nama && profil.nama !== active.nama) {
-            const updated = { ...active, nama: profil.nama, role: profil.role };
-            try {
-              localStorage.setItem("pmb_session", JSON.stringify(updated));
-            } catch {}
-            document.cookie = `pmb_session=${encodeURIComponent(JSON.stringify(updated))}; path=/; max-age=604800; SameSite=Lax`;
-            setUser(updated);
-          }
-        } catch {}
+    async function load() {
+      try {
+        const supabase = createClient();
+        if (!supabase) return;
+        const { data: { user: authUser } } = await supabase.auth.getUser();
+        if (!authUser || batalkan) {
+          if (!batalkan) setUser(null);
+          return;
+        }
+        const { ambilProfilPenggunaAction } = await import("@/lib/server/actions");
+        const profil = await ambilProfilPenggunaAction();
+        if (!batalkan && profil) {
+          setUser(profil);
+        }
+      } catch {
+        if (!batalkan) setUser(null);
       }
-    };
+    }
 
-    window.addEventListener("storage", sync);
-    window.addEventListener("pmb_session_event", sync);
-
-    const timer = setTimeout(sync, 0);
-
+    load();
     return () => {
       batalkan = true;
-      clearTimeout(timer);
-      window.removeEventListener("storage", sync);
-      window.removeEventListener("pmb_session_event", sync);
     };
   }, []);
+
+  return [user, setUser];
+}
+
+export function UserNav() {
+  const [user, setUser] = useSessionUser();
+  const [menuBuka, setMenuBuka] = useState(false);
+  const dropdownRef = useRef(null);
 
   // Tutup dropdown saat klik di luar
   useEffect(() => {
@@ -85,14 +69,14 @@ export function UserNav() {
     };
   }, [menuBuka]);
 
-  function handleLogout() {
+  async function handleLogout() {
     try {
-      localStorage.removeItem("pmb_session");
+      const supabase = createClient();
+      if (supabase) await supabase.auth.signOut();
     } catch {}
-    document.cookie = "pmb_session=; path=/; max-age=0;";
     setUser(null);
     setMenuBuka(false);
-    window.dispatchEvent(new Event("pmb_session_event"));
+    window.location.href = "/login";
   }
 
   if (user) {
@@ -212,14 +196,6 @@ export function UserNav() {
                     <MessageSquareText className="size-4 text-neutral-500" />
                     <span>Chat ADMITRA</span>
                   </Link>
-                  <Link
-                    href="/admin/pengaturan"
-                    onClick={() => setMenuBuka(false)}
-                    className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-neutral-700 hover:bg-neutral-100 hover:text-[#4B6E5A] font-medium"
-                  >
-                    <Sliders className="size-4 text-neutral-500" />
-                    <span>Pengaturan Sistem</span>
-                  </Link>
                 </>
               )}
             </div>
@@ -254,44 +230,7 @@ export function UserNav() {
 }
 
 export function HeroCta() {
-  const [user, setUser] = useState(null);
-
-  useEffect(() => {
-    let batalkan = false;
-
-    const sync = async () => {
-      const active = getActiveSession();
-      if (!batalkan) setUser(active);
-
-      // Sinkronkan nama lengkap asli sesuai ijazah/database jika ada email aktif
-      if (active?.email) {
-        try {
-          const { ambilProfilPenggunaAction } = await import("@/lib/server/actions");
-          const profil = await ambilProfilPenggunaAction(active.email);
-          if (!batalkan && profil?.nama && profil.nama !== active.nama) {
-            const updated = { ...active, nama: profil.nama, role: profil.role };
-            try {
-              localStorage.setItem("pmb_session", JSON.stringify(updated));
-            } catch {}
-            document.cookie = `pmb_session=${encodeURIComponent(JSON.stringify(updated))}; path=/; max-age=604800; SameSite=Lax`;
-            setUser(updated);
-          }
-        } catch {}
-      }
-    };
-
-    window.addEventListener("storage", sync);
-    window.addEventListener("pmb_session_event", sync);
-
-    const timer = setTimeout(sync, 0);
-
-    return () => {
-      batalkan = true;
-      clearTimeout(timer);
-      window.removeEventListener("storage", sync);
-      window.removeEventListener("pmb_session_event", sync);
-    };
-  }, []);
+  const [user] = useSessionUser();
 
   if (user) {
     return (

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { getDataMahasiswa } from "@/lib/data-mahasiswa";
 import { HalamanPembayaran } from "@/components/mahasiswa/halaman-pembayaran";
 
@@ -21,14 +22,16 @@ export default function PembayaranPage() {
 }
 
 async function KontenPembayaran() {
-  const { formulir, tagihan } = await getDataMahasiswa();
+  const data = await getDataMahasiswa();
+  if (!data) redirect("/login");
+  const { mahasiswa, formulir, tagihan } = data;
   const tagihanPendaftaran = tagihan?.[0] || null;
 
   return (
     <div>
       <header className="mb-8">
         <div className="inline-flex items-center gap-2 rounded-full bg-[#4B6E5A]/10 px-3 py-1 text-xs font-bold text-[#2F4A3B]">
-          Langkah 4 dari 5
+          Langkah 3 dari 5
         </div>
         <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-[#2F4A3B]">
           Pembayaran Pendaftaran
@@ -39,7 +42,11 @@ async function KontenPembayaran() {
         </p>
       </header>
 
-      <HalamanPembayaran formulir={formulir} tagihan={tagihanPendaftaran} />
+      <HalamanPembayaran
+        formulir={formulir}
+        tagihan={tagihanPendaftaran}
+        namaLengkap={mahasiswa.namaLengkap}
+      />
     </div>
   );
 }

@@ -10,13 +10,7 @@ export async function middleware(request) {
 
   const pathname = request.nextUrl.pathname;
 
-  // 0. Bypass proteksi rute untuk suite pengujian otomatis internal (E2E tester)
-  const userAgent = request.headers.get("user-agent") || "";
-  if (userAgent.includes("PMB-E2E-Tester")) {
-    return response;
-  }
-
-  // 1. Ambil session dari Supabase Auth jika konfigurasi tersedia
+  // 1. Ambil session asli dari Supabase Auth
   let user = null;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -44,46 +38,51 @@ export async function middleware(request) {
 
       const { data: { user: authUser } } = await supabase.auth.getUser();
       user = authUser;
-    } catch (err) {
-      // Supabase error handling
+    } catch {
+      // Session invalid atau Supabase tidak terjangkau
     }
   }
 
-  // 2. Fallback cek session cookie pmb_session
-  const pmbSessionCookie = request.cookies.get("pmb_session");
-  let pmbSession = null;
-  if (pmbSessionCookie?.value) {
-    try {
-      pmbSession = JSON.parse(decodeURIComponent(pmbSessionCookie.value));
-    } catch {}
-  }
-
-  const isAuthenticated = Boolean(user || pmbSession);
-  const isAdmin = Boolean(
-    pmbSession?.role === "ADMIN" ||
-    pmbSession?.role === "SUPER_ADMIN" ||
-    user?.email?.includes("admin") ||
-    user?.email?.includes("panitia")
-  );
-
-  // 3. Kunci rute /dashboard dan /admin jika belum login
+  // 2. Kunci rute /dashboard dan /admin jika belum login
   const isProtectedPath = pathname.startsWith("/dashboard") || pathname.startsWith("/admin");
 
-  if (isProtectedPath && !isAuthenticated) {
+  if (isProtectedPath && !user) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("redirect", pathname);
     return NextResponse.redirect(loginUrl);
   }
 
-  // 4. Kunci rute /admin dari pendaftar biasa
-  if (pathname.startsWith("/admin") && isAuthenticated && !isAdmin) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
+  // 3. Verifikasi role admin di edge/proxy sebelum page /admin/* di-stream (mencegah parallel RSC render)
+  if (pathname.startsWith("/admin") && user) {
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (url && serviceKey) {
+      try {
+        const emailLower = (user.email || "").toLowerCase().trim();
+        const filter = emailLower
+          ? `or=(auth_user_id.eq.${user.id},email.eq.${encodeURIComponent(emailLower)})`
+          : `auth_user_id.eq.${user.id}`;
+        const res = await fetch(`${url}/rest/v1/admin?aktif=eq.true&${filter}&select=id&limit=1`, {
+          headers: {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+          },
+          cache: "no-store",
+        });
+        if (res.ok) {
+          const rows = await res.json();
+          if (!Array.isArray(rows) || rows.length === 0) {
+            return NextResponse.redirect(new URL("/dashboard", request.url));
+          }
+        }
+      } catch {
+        // Fallback: (admin)/layout.jsx tetap memverifikasi ulang via Prisma
+      }
+    }
   }
 
-  // 5. Jika sudah login dan mencoba membuka halaman /login atau /register
-  const isAuthPage = pathname === "/login" || pathname === "/register";
-  if (isAuthPage && isAuthenticated) {
-    return NextResponse.redirect(new URL(isAdmin ? "/admin" : "/dashboard", request.url));
+  // 4. Jika sudah login dan mencoba membuka halaman /register
+  if (pathname === "/register" && user) {
+    return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
   return response;

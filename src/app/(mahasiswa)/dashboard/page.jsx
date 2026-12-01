@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { NotifikasiWebPushPrompt } from "@/components/notification/notif-prompt";
 import { Pemberitahuan, Stepper, StatusBadge } from "@/components/mahasiswa/status";
@@ -20,10 +21,7 @@ function susunPemberitahuan(formulir, tagihan = []) {
   if (statusKelulusan === "LULUS") {
     return { nada: "sukses", judul: "Selamat, kamu dinyatakan lulus", isi: "Hasil seleksi sudah tersedia. Lihat program studi yang kamu terima dan cetak bukti kelulusannya.", aksi: { href: "/dashboard/kelulusan", label: "Lihat hasil seleksi" } };
   }
-  if (statusKelulusan === "CADANGAN") {
-    return { nada: "info", judul: "Kamu masuk daftar cadangan", isi: "Panitia akan menghubungi bila ada kursi kosong di program studi pilihanmu.", aksi: { href: "/dashboard/kelulusan", label: "Lihat rincian hasil" } };
-  }
-  if (statusKelulusan === "TIDAK_LULUS") {
+  if (statusKelulusan === "TIDAK_LULUS" || statusKelulusan === "CADANGAN") {
     return { nada: "info", judul: "Hasil seleksi sudah diumumkan", isi: "Kamu belum lolos pada seleksi kali ini. Rincian dan catatan panitia ada di halaman hasil.", aksi: { href: "/dashboard/kelulusan", label: "Lihat rincian hasil" } };
   }
 
@@ -81,7 +79,9 @@ export default function BerandaPage() {
 }
 
 async function KontenBeranda() {
-  const { mahasiswa, formulir, berkas, tagihan } = await getDataMahasiswa();
+  const data = await getDataMahasiswa();
+  if (!data) redirect("/login");
+  const { mahasiswa, formulir, berkas, tagihan } = data;
   const tahap = hitungTahap(formulir, tagihan);
   const notif = susunPemberitahuan(formulir, tagihan);
 
