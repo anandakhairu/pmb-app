@@ -252,8 +252,8 @@ export function HeroCta() {
       <Button asChild size="lg" className="h-12 rounded-lg bg-[#4B6E5A] px-8 text-[15px] font-semibold text-white hover:bg-[#5C836A]">
         <Link href="/register">Daftar Sekarang</Link>
       </Button>
-      <Button asChild size="lg" variant="outline" className="h-12 rounded-lg border-[#4B6E5A]/30 bg-transparent px-8 text-[15px] font-semibold text-[#4B6E5A] hover:bg-[#4B6E5A]/5 hover:text-[#4B6E5A]">
-        <Link href="#simulasi-ukt">Simulasi UKT</Link>
+      <Button asChild size="lg" variant="outline" className="h-12 rounded-lg border-[#4B6E5A]/40 bg-white px-8 text-[15px] font-semibold text-[#4B6E5A] hover:bg-[#4B6E5A]/5 hover:text-[#4B6E5A]">
+        <Link href="/login">Masuk</Link>
       </Button>
     </div>
   );

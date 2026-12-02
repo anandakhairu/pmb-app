@@ -1,6 +1,17 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { Clock, Mail, MapPin, Phone, Star, Users } from "lucide-react";
+import {
+  Activity,
+  BellRing,
+  Calculator,
+  Clock,
+  FileCheck2,
+  Mail,
+  MapPin,
+  Phone,
+  Star,
+  Users,
+} from "lucide-react";
 import { HeroCta, UserNav } from "@/components/landing/user-nav";
 import { Logo } from "@/components/logo";
 import { Foto } from "@/components/landing/foto";
@@ -35,6 +46,36 @@ async function PengumumanLive() {
   return <Pengumuman items={items} />;
 }
 
+const FITUR_UTAMA = [
+  {
+    icon: Activity,
+    judul: "Pantau Status Real-Time",
+    isi: "Lihat perkembangan pendaftaran dan verifikasi langsung dari dashboard.",
+  },
+  {
+    icon: FileCheck2,
+    judul: "6 Berkas Digital Terpadu",
+    isi: "Unggah seluruh dokumen persyaratan dengan rapi dalam satu portal.",
+  },
+  {
+    icon: BellRing,
+    judul: "Notifikasi Otomatis",
+    isi: "Terima pembaruan status melalui notifikasi Web Push.",
+  },
+  {
+    icon: Calculator,
+    judul: "Simulasi UKT Transparan",
+    isi: "Perkirakan biaya kuliah berdasarkan program studi dan kondisi keluarga.",
+  },
+];
+
+const LANGKAH_PENDAFTARAN = [
+  { nomor: "01", judul: "Buat Akun & Biodata", isi: "Daftar dan lengkapi data diri." },
+  { nomor: "02", judul: "Asal Sekolah & Prodi", isi: "Masukkan riwayat sekolah dan pilihan studi." },
+  { nomor: "03", judul: "Unggah 6 Berkas", isi: "Kirim dokumen persyaratan secara digital." },
+  { nomor: "04", judul: "Verifikasi & Pengumuman", isi: "Pantau proses hingga hasil seleksi." },
+];
+
 export default function LandingPage() {
   return (
     <div className="min-h-screen overflow-x-clip bg-[#F5F6F5]">
@@ -55,13 +96,13 @@ export default function LandingPage() {
       <section>
         <div className="mx-auto grid max-w-6xl items-center gap-16 px-6 py-16 sm:py-20 lg:grid-cols-12 lg:gap-10 lg:py-24">
           <div className="lg:col-span-7">
-            <p className="text-sm font-semibold text-[#5C836A]">
+            <p className="inline-flex rounded-full bg-[#4B6E5A]/10 px-3 py-1.5 text-xs font-bold tracking-wide text-[#4B6E5A] sm:text-sm">
               Penerimaan mahasiswa baru 2027/2028
             </p>
-            <h1 className="mt-5 max-w-2xl text-5xl font-extrabold leading-[1.02] tracking-tight text-[#2F4A3B] sm:text-6xl lg:text-7xl">
+            <h1 className="mt-5 max-w-2xl text-4xl font-extrabold leading-[1.05] tracking-tight text-[#2F4A3B] sm:text-6xl lg:text-7xl">
               Mulai Perjalanan Akademikmu di Sini
             </h1>
-            <p className="mt-7 max-w-xl text-lg leading-relaxed text-neutral-600">
+            <p className="mt-6 max-w-xl text-base leading-relaxed text-neutral-600 sm:text-lg">
               Daftar, unggah berkas, dan pantau hasil seleksi dari satu akun. Prosesnya jelas dari awal, dan estimasi biaya kuliah bisa kamu hitung sebelum memutuskan.
             </p>
             <HeroCta />
@@ -96,6 +137,32 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* ------------------------- FITUR UTAMA ------------------------- */}
+      <section aria-labelledby="fitur-utama" className="bg-white py-16 sm:py-20">
+        <div className="mx-auto max-w-6xl px-6">
+          <div className="max-w-2xl">
+            <p className="text-sm font-bold text-[#5C836A]">Semua dalam satu portal</p>
+            <h2 id="fitur-utama" className="mt-2 text-3xl font-extrabold leading-tight tracking-tight text-[#2F4A3B] sm:text-4xl">
+              Pendaftaran lebih jelas, dari awal sampai akhir
+            </h2>
+          </div>
+          <ul className="mt-9 grid gap-4 sm:grid-cols-2 lg:mt-10 lg:grid-cols-4">
+            {FITUR_UTAMA.map((fitur) => {
+              const Icon = fitur.icon;
+              return (
+                <li key={fitur.judul} className="rounded-2xl border border-neutral-200 bg-[#F5F6F5] p-5 sm:p-6">
+                  <span className="flex size-12 items-center justify-center rounded-xl bg-[#4B6E5A] text-white">
+                    <Icon aria-hidden="true" className="size-6" />
+                  </span>
+                  <h3 className="mt-5 text-base font-bold leading-snug text-neutral-900">{fitur.judul}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-neutral-600">{fitur.isi}</p>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </section>
+
       {/* --------------------------- STATISTIK --------------------------- */}
       <section className="bg-[#4B6E5A] text-white">
         <dl className="mx-auto grid max-w-6xl grid-cols-2 gap-px bg-white/15 lg:grid-cols-4">
@@ -106,6 +173,29 @@ export default function LandingPage() {
             </div>
           ))}
         </dl>
+      </section>
+
+      {/* --------------------- LANGKAH PENDAFTARAN --------------------- */}
+      <section aria-labelledby="langkah-pendaftaran" className="bg-[#F5F6F5] py-16 sm:py-20">
+        <div className="mx-auto max-w-6xl px-6">
+          <div className="max-w-2xl">
+            <p className="text-sm font-bold text-[#5C836A]">Alur pendaftaran</p>
+            <h2 id="langkah-pendaftaran" className="mt-2 text-3xl font-extrabold leading-tight tracking-tight text-[#2F4A3B] sm:text-4xl">
+              Empat langkah menuju kampus pilihanmu
+            </h2>
+          </div>
+          <ol className="mt-9 grid gap-4 sm:grid-cols-2 lg:mt-10 lg:grid-cols-4">
+            {LANGKAH_PENDAFTARAN.map((langkah) => (
+              <li key={langkah.nomor} className="rounded-2xl border border-neutral-200 bg-white p-5 sm:p-6">
+                <span className="flex size-11 items-center justify-center rounded-full bg-[#4B6E5A] text-sm font-extrabold text-white">
+                  {langkah.nomor}
+                </span>
+                <h3 className="mt-5 text-base font-bold leading-snug text-neutral-900">{langkah.judul}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-neutral-600">{langkah.isi}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
       </section>
 
       <Profil />

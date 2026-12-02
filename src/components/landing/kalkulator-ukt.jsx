@@ -79,10 +79,14 @@ export function KalkulatorUkt() {
   const labelClass = "text-[13px] font-semibold text-neutral-700";
 
   return (
-    <section id="simulasi-ukt" className="scroll-mt-16 bg-white py-20 sm:py-28">
+    <section id="simulasi-ukt" className="scroll-mt-16 bg-white py-16 sm:py-24">
       <div className="mx-auto grid max-w-6xl gap-12 px-6 lg:grid-cols-12 lg:gap-16">
         <div className="lg:col-span-5">
-          <h2 className="text-3xl font-extrabold leading-tight tracking-tight text-[#2F4A3B] sm:text-4xl">
+          <span className="inline-flex items-center gap-2 rounded-full bg-[#4B6E5A]/10 px-3 py-1.5 text-xs font-bold text-[#4B6E5A]">
+            <Calculator aria-hidden="true" className="size-4" />
+            Simulasi tanpa login
+          </span>
+          <h2 className="mt-4 text-3xl font-extrabold leading-tight tracking-tight text-[#2F4A3B] sm:text-4xl">
             Hitung Estimasi Biaya Kuliahmu Transparan
           </h2>
           <p className="mt-5 max-w-md text-base leading-relaxed text-neutral-600">
@@ -170,7 +174,10 @@ export function KalkulatorUkt() {
               <div aria-live="polite" className="rounded-xl bg-[#E8F0EC] p-6 sm:p-8">
                 {golongan ? (
                   <>
-                    <p className="text-sm font-medium text-[#4B6E5A]">Estimasi UKT per semester</p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm font-medium text-[#4B6E5A]">Estimasi UKT per semester</p>
+                      <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-[#4B6E5A]">Hasil simulasi</span>
+                    </div>
                     <p className="mt-2 text-4xl font-extrabold tracking-tight text-[#2F4A3B] sm:text-5xl">
                       {rupiah(kip ? 0 : biaya)}
                     </p>
@@ -192,7 +199,10 @@ export function KalkulatorUkt() {
                             key={g}
                             className={aktif ? "rounded-lg bg-[#4B6E5A] px-4 py-3 text-white" : "rounded-lg border border-[#4B6E5A]/20 px-4 py-3 text-[#2F4A3B]/70"}
                           >
-                            <p className="text-sm font-bold">Golongan {g}</p>
+                            <p className="flex flex-wrap items-center justify-between gap-1 text-sm font-bold">
+                              <span>Golongan {g}</span>
+                              {aktif && <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-semibold">Terpilih</span>}
+                            </p>
                             <p className={aktif ? "mt-0.5 text-xs text-white/80" : "mt-0.5 text-xs"}>{rentang[g - 1]}</p>
                             <p className="mt-2 text-sm font-semibold">{rupiah(prodiTerpilih.ukt[g - 1])}</p>
                           </li>

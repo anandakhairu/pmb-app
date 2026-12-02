@@ -42,21 +42,25 @@ export function Profil() {
 /* Jalur penerimaan: persyaratan, periode, dan biaya dalam satu baris per jalur */
 export function Jalur({ items = JALUR }) {
   return (
-    <section id="jalur" className="scroll-mt-16 bg-[#F5F6F5] py-20 sm:py-28">
+    <section id="jalur" className="scroll-mt-16 bg-[#F5F6F5] py-16 sm:py-24">
       <div className="mx-auto max-w-6xl px-6">
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <h2 className={`${judul} max-w-md`}>Pilihan Jalur Penerimaan</h2>
+          <div>
+            <span className="inline-flex rounded-full bg-[#4B6E5A]/10 px-3 py-1 text-xs font-bold text-[#4B6E5A]">
+              {items.length} jalur seleksi
+            </span>
+            <h2 className={`${judul} mt-3 max-w-md`}>Pilihan Jalur Penerimaan</h2>
+          </div>
           <p className="max-w-md text-base leading-relaxed text-neutral-600">
             Pilih jalur yang paling sesuai dengan kemampuan dan kesiapanmu. Persyaratan, periode, dan biaya tertera di tiap jalur.
           </p>
         </div>
 
-        <div className="mt-12 border-b border-neutral-300">
+        <div className="mt-8 space-y-4 sm:mt-10">
           {items.map((j) => (
-            <article key={j.id} id={`jalur-${j.id}`} className="grid gap-6 border-t border-neutral-300 py-10 md:grid-cols-12 md:gap-10">
+            <article key={j.id} id={`jalur-${j.id}`} className="grid gap-6 rounded-2xl border border-neutral-200 bg-white p-5 sm:p-7 md:grid-cols-12 md:gap-8">
               <div className="md:col-span-3">
-                <div className="flex items-center gap-2">
-                  <h3 className="text-2xl font-extrabold tracking-tight text-[#2F4A3B]">{j.nama}</h3>
+                <div className="flex flex-wrap items-center gap-2">
                   {j.status === "TUTUP" ? (
                     <span className="rounded-full bg-neutral-200/90 px-2.5 py-0.5 text-[11px] font-bold text-neutral-600">
                       Ditutup
@@ -66,16 +70,17 @@ export function Jalur({ items = JALUR }) {
                       Buka
                     </span>
                   )}
+                  <h3 className="text-2xl font-extrabold tracking-tight text-[#2F4A3B]">{j.nama}</h3>
                 </div>
                 <p className="mt-1 text-sm font-medium text-[#5C836A]">{j.subjudul}</p>
-                <p className="mt-4 flex items-start gap-2 text-sm text-neutral-500">
-                  <CalendarDays className="mt-0.5 size-4 shrink-0" />
+                <p className="mt-4 inline-flex max-w-full items-start gap-2 rounded-lg bg-[#F5F6F5] px-3 py-2 text-sm leading-relaxed text-neutral-600">
+                  <CalendarDays aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[#4B6E5A]" />
                   {j.periode}
                 </p>
               </div>
               <div className="md:col-span-6">
                 <p className="text-[15px] leading-relaxed text-neutral-600">{j.deskripsi}</p>
-                <ul className="mt-5 space-y-2.5">
+                <ul className="mt-4 space-y-2.5 sm:mt-5">
                   {j.persyaratan.map((s) => (
                     <li key={s} className="flex gap-3 text-sm leading-relaxed text-neutral-700">
                       <Check className="mt-0.5 size-4 shrink-0 text-[#4B6E5A]" />
@@ -84,15 +89,15 @@ export function Jalur({ items = JALUR }) {
                   ))}
                 </ul>
               </div>
-              <div className="md:col-span-3 md:text-right">
+              <div className="flex flex-col items-start rounded-xl bg-[#F5F6F5] p-4 md:col-span-3 md:items-end md:text-right">
                 <p className="text-sm text-neutral-500">Biaya pendaftaran</p>
-                <p className="text-2xl font-extrabold tracking-tight text-neutral-900">{j.biaya === 0 ? "Gratis" : rupiah(j.biaya)}</p>
+                <p className="mt-1 text-2xl font-extrabold tracking-tight text-neutral-900">{j.biaya === 0 ? "Gratis" : rupiah(j.biaya)}</p>
                 {j.status === "TUTUP" ? (
-                  <span className="mt-5 inline-block text-xs font-semibold text-neutral-400">
+                  <span className="mt-4 inline-flex min-h-10 items-center text-xs font-semibold text-neutral-400">
                     Pendaftaran Jalur Ini Sudah Berakhir
                   </span>
                 ) : (
-                  <Link href="/register" className="mt-5 inline-block text-sm font-semibold text-[#4B6E5A] underline underline-offset-4 hover:text-[#2F4A3B]">
+                  <Link href="/register" className="mt-4 inline-flex min-h-10 items-center text-sm font-semibold text-[#4B6E5A] underline underline-offset-4 hover:text-[#2F4A3B]">
                     Daftar melalui {j.nama}
                   </Link>
                 )}
@@ -135,21 +140,24 @@ export function Jadwal() {
 /* Pengumuman terbaru */
 export function Pengumuman({ items = PENGUMUMAN }) {
   return (
-      <section id="pengumuman" className="scroll-mt-16 bg-white py-20 sm:py-28">
+      <section id="pengumuman" className="scroll-mt-16 bg-white py-16 sm:py-24">
         <div className="mx-auto max-w-6xl px-6">
-          <div className="flex items-end justify-between gap-4">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <h2 className={judul}>Pengumuman Terbaru</h2>
           </div>
-          <ul className="mt-10 grid gap-4 md:grid-cols-3">
+          <ul className="mt-7 grid gap-4 sm:mt-9 md:grid-cols-3">
             {items.map((a) => (
               <li key={a.slug}>
-                <details className="group flex h-full flex-col rounded-xl border border-neutral-200 bg-white p-6 transition-colors open:border-[#4B6E5A]">
+                <details className="group h-full rounded-2xl border border-neutral-200 bg-white p-5 transition-colors open:border-[#4B6E5A] sm:p-6">
                   <summary className="list-none cursor-pointer">
-                    <span className="flex items-center gap-2 text-[13px] text-neutral-500">
-                      <Megaphone className="size-4 text-[#D97706]" />
-                      {a.tanggal}
+                    <span className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 rounded-full bg-[#D97706]/10 px-3 py-1 text-xs font-semibold text-[#8A4B08]">
+                        <Megaphone aria-hidden="true" className="size-3.5" />
+                        Informasi PMB
+                      </span>
+                      <time className="text-xs text-neutral-500">{a.tanggal}</time>
                     </span>
-                    <span className="mt-4 block text-[15px] font-bold leading-snug text-neutral-900">{a.judul}</span>
+                    <span className="mt-5 block text-base font-bold leading-snug text-neutral-900">{a.judul}</span>
                     <span className="mt-2 block text-sm leading-relaxed text-neutral-600">{a.ringkasan}</span>
                   </summary>
                   {a.isi && (
