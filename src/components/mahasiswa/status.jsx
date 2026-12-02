@@ -91,7 +91,6 @@ const TAHAP = [
   { judul: "Berkas", ket: "Unggah dokumen" },
   { judul: "Hasil", ket: "Pengumuman" },
 ];
-
 /**
  * Stepper horizontal 5 tahap alur pendaftaran.
  * indeks = tahap yang sedang berjalan (0 sampai 4);
@@ -100,61 +99,68 @@ const TAHAP = [
  */
 export function Stepper({ indeks, peringatan = false }) {
   return (
-    <ol className="grid grid-cols-5" aria-label="Tahapan pendaftaran">
-      {TAHAP.map((t, i) => {
-        const selesai = i < indeks;
-        const berjalan = i === indeks;
-        const bermasalah = berjalan && peringatan;
-        return (
-          <li
-            key={t.judul}
-            aria-current={berjalan ? "step" : undefined}
-            className="relative flex flex-col items-center text-center"
-          >
-            {/* Garis penghubung ke tahap berikutnya */}
-            {i < TAHAP.length - 1 && (
+    <div>
+      {/* Header kelompok: 4 tahap pendaftaran + 1 tahap hasil */}
+      <div aria-hidden className="mb-5 grid grid-cols-5 gap-2 text-[11px] font-semibold uppercase tracking-wide text-neutral-400">
+        <span className="col-span-4 border-b border-neutral-200 pb-1.5 text-center">Pendaftaran</span>
+        <span className="border-b border-neutral-200 pb-1.5 text-center">Seleksi</span>
+      </div>
+
+      <ol className="grid grid-cols-5" aria-label="Tahapan pendaftaran">
+        {TAHAP.map((t, i) => {
+          const selesai = i < indeks;
+          const berjalan = i === indeks;
+          const bermasalah = berjalan && peringatan;
+          return (
+            <li
+              key={t.judul}
+              aria-current={berjalan ? "step" : undefined}
+              className="relative flex flex-col items-center px-1 text-center"
+            >
+              {i < TAHAP.length - 1 && (
+                <span
+                  aria-hidden
+                  className={cn(
+                    "absolute left-1/2 top-[18px] h-0.5 w-full",
+                    selesai ? "bg-[#4B6E5A]" : "bg-neutral-200",
+                  )}
+                />
+              )}
               <span
-                aria-hidden
                 className={cn(
-                  "absolute left-1/2 top-[18px] h-0.5 w-full",
-                  selesai ? "bg-[#4B6E5A]" : "bg-neutral-200",
+                  "relative z-10 flex size-9 items-center justify-center rounded-full border-2 text-sm font-bold",
+                  selesai && "border-[#4B6E5A] bg-[#4B6E5A] text-white",
+                  berjalan && !bermasalah && "border-[#4B6E5A] bg-white text-[#4B6E5A]",
+                  bermasalah && "border-[#D97706] bg-white text-[#D97706]",
+                  !selesai && !berjalan && "border-neutral-200 bg-white text-neutral-400",
                 )}
-              />
-            )}
-            <span
-              className={cn(
-                "relative z-10 flex size-9 items-center justify-center rounded-full border-2 text-sm font-bold",
-                selesai && "border-[#4B6E5A] bg-[#4B6E5A] text-white",
-                berjalan && !bermasalah && "border-[#4B6E5A] bg-white text-[#4B6E5A]",
-                bermasalah && "border-[#D97706] bg-white text-[#D97706]",
-                !selesai && !berjalan && "border-neutral-200 bg-white text-neutral-400",
-              )}
-            >
-              {selesai ? (
-                <Check className="size-4" aria-hidden />
-              ) : bermasalah ? (
-                <TriangleAlert className="size-4" aria-hidden />
-              ) : (
-                i + 1
-              )}
-            </span>
-            <span
-              className={cn(
-                "mt-3 text-[13px] font-bold sm:text-sm",
-                selesai || berjalan ? "text-neutral-900" : "text-neutral-400",
-              )}
-            >
-              {t.judul}
-            </span>
-            <span className="mt-0.5 hidden text-xs text-neutral-500 sm:block">
-              {bermasalah ? "Perlu perbaikan" : t.ket}
-            </span>
-            <span className="sr-only">
-              {selesai ? "Selesai" : berjalan ? (bermasalah ? "Perlu perbaikan" : "Sedang berjalan") : "Belum dimulai"}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
+              >
+                {selesai ? (
+                  <Check className="size-4" aria-hidden />
+                ) : bermasalah ? (
+                  <TriangleAlert className="size-4" aria-hidden />
+                ) : (
+                  i + 1
+                )}
+              </span>
+              <span
+                className={cn(
+                  "mt-3 text-[12px] font-bold leading-tight break-words sm:text-sm",
+                  selesai || berjalan ? "text-neutral-900" : "text-neutral-400",
+                )}
+              >
+                {t.judul}
+              </span>
+              <span className="mt-0.5 hidden text-xs text-neutral-500 sm:block">
+                {bermasalah ? "Perlu perbaikan" : t.ket}
+              </span>
+              <span className="sr-only">
+                {selesai ? "Selesai" : berjalan ? (bermasalah ? "Perlu perbaikan" : "Sedang berjalan") : "Belum dimulai"}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
