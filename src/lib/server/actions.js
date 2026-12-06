@@ -325,6 +325,13 @@ export async function toggleJalurPendaftaranAction(payload) {
 
   const { kodeJalur, aktif, biayaPendaftaran } = parsed.data;
 
+  if ((kodeJalur === "SNBP" || kodeJalur === "SNBT") && aktif) {
+    return {
+      success: false,
+      error: `Jalur nasional ${kodeJalur} sudah ditutup permanen dan tidak dapat dibuka kembali.`,
+    };
+  }
+
   try {
     await adminSesi();
 

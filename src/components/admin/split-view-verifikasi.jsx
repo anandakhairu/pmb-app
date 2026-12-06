@@ -17,7 +17,6 @@ import {
   Loader2,
   RotateCw,
   Send,
-  Sparkles,
   User,
   X,
   XCircle,
@@ -194,7 +193,7 @@ export function SplitViewVerifikasi({ pendaftar }) {
               <p className="font-bold">{notifSukses.pesan}</p>
               {notifSukses.webPushSent && (
                 <p className="mt-1 text-xs text-emerald-700 flex items-center gap-1.5">
-                  <Sparkles className="size-3.5" />
+                  <Bell className="size-3.5" />
                   Notifikasi Web Push telah diantrekan ke background worker untuk perangkat mahasiswa.
                 </p>
               )}
@@ -527,7 +526,7 @@ export function SplitViewVerifikasi({ pendaftar }) {
               {berkasAktif.hasilOcr && typeof berkasAktif.hasilOcr === "object" && Object.keys(berkasAktif.hasilOcr).length > 0 && (
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5 space-y-2 mt-2">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-900">
-                    <Sparkles className="size-3.5 text-emerald-600" />
+                    <FileText className="size-3.5 text-emerald-600" />
                     <span>Ekstraksi AI OCR (Vision Model)</span>
                   </div>
                   <div className="grid grid-cols-2 gap-2 text-[11px]">

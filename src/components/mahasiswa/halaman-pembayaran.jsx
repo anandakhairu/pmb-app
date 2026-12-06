@@ -18,7 +18,6 @@ import {
   Loader2,
   QrCode,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -351,7 +350,7 @@ export function HalamanPembayaran({ formulir, tagihan, namaLengkap }) {
             <div className="rounded-xl border-2 border-dashed border-[#4B6E5A]/40 bg-[#4B6E5A]/5 p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2">
-                  <Sparkles className="size-5 text-[#4B6E5A]" />
+                  <CreditCard className="size-5 text-[#4B6E5A]" />
                   <h5 className="font-extrabold text-neutral-900 text-sm">
                     Simulasi Pembayaran Langsung (Quick Pay Demo)
                   </h5>

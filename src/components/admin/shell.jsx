@@ -9,10 +9,10 @@ import {
   BarChart3,
   BookOpen,
   FileCheck2,
+  Globe,
   LogOut,
   Menu,
   MessageSquareText,
-  Sparkles,
   Users,
   X,
 } from "lucide-react";
@@ -143,7 +143,7 @@ function ProfilAdmin({ admin }) {
           href="/"
           className="flex items-center gap-1 font-semibold text-neutral-600 hover:text-[#4B6E5A]"
         >
-          <Sparkles className="size-3.5" /> Ke Beranda
+          <Globe className="size-3.5" /> Ke Beranda
         </Link>
         <button
           type="button"
@@ -198,7 +198,7 @@ export function AdminShell({ admin, antreCount = 0, children }) {
                 href="/"
                 className="flex items-center gap-2 rounded-lg px-3 py-2 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
               >
-                <Sparkles className="size-3.5 text-neutral-400" />
+                <Globe className="size-3.5 text-neutral-400" />
                 Halaman Publik Portal
               </Link>
             </div>
@@ -251,7 +251,7 @@ export function AdminShell({ admin, antreCount = 0, children }) {
                     onClick={() => setMobileTerbuka(false)}
                     className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
                   >
-                    <Sparkles className="size-3.5 text-neutral-400" />
+                    <Globe className="size-3.5 text-neutral-400" />
                     <span>Halaman Publik Portal</span>
                   </Link>
                 </div>

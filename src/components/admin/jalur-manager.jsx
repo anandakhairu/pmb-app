@@ -38,6 +38,7 @@ export function JalurManager({ initialJalur }) {
   const [pesanError, setPesanError] = useState(null);
 
   async function handleToggle(kode, statusSekarang) {
+    if (kode === "SNBP" || kode === "SNBT") return;
     const statusBaru = !statusSekarang;
     setLoadingKode(kode);
     setPesanSukses(null);
@@ -122,6 +123,7 @@ export function JalurManager({ initialJalur }) {
             {daftarJalur.map((jalur) => {
               const sedangProses = loadingKode === jalur.kode;
               const isBuka = jalur.aktif;
+              const terkunciPermanen = jalur.kode === "SNBP" || jalur.kode === "SNBT";
 
               return (
                 <tr key={jalur.kode} className="hover:bg-neutral-50/70 transition-colors">
@@ -165,34 +167,41 @@ export function JalurManager({ initialJalur }) {
                     </Badge>
                   </td>
                   <td className="py-4 px-3 text-right">
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={sedangProses}
-                      onClick={() => handleToggle(jalur.kode, isBuka)}
-                      className={`h-8.5 rounded-xl px-3.5 text-xs font-semibold transition-all ${
-                        isBuka
-                          ? "border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
-                          : "bg-[#4B6E5A] text-white hover:bg-[#3B5746]"
-                      }`}
-                    >
-                      {sedangProses ? (
-                        <>
-                          <Loader2 className="mr-1.5 size-3.5 animate-spin" />
-                          <span>Menyimpan...</span>
-                        </>
-                      ) : isBuka ? (
-                        <>
-                          <Lock className="mr-1.5 size-3.5" />
-                          <span>Tutup Pendaftaran</span>
-                        </>
-                      ) : (
-                        <>
-                          <Unlock className="mr-1.5 size-3.5" />
-                          <span>Buka Pendaftaran</span>
-                        </>
-                      )}
-                    </Button>
+                    {terkunciPermanen ? (
+                      <span className="inline-flex h-8.5 items-center gap-1.5 rounded-xl border border-neutral-200 bg-neutral-100 px-3.5 text-xs font-semibold text-neutral-500">
+                        <Lock className="size-3.5" />
+                        <span>Terkunci Permanen</span>
+                      </span>
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={sedangProses}
+                        onClick={() => handleToggle(jalur.kode, isBuka)}
+                        className={`h-8.5 rounded-xl px-3.5 text-xs font-semibold transition-all ${
+                          isBuka
+                            ? "border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                            : "bg-[#4B6E5A] text-white hover:bg-[#3B5746]"
+                        }`}
+                      >
+                        {sedangProses ? (
+                          <>
+                            <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                            <span>Menyimpan...</span>
+                          </>
+                        ) : isBuka ? (
+                          <>
+                            <Lock className="mr-1.5 size-3.5" />
+                            <span>Tutup Pendaftaran</span>
+                          </>
+                        ) : (
+                          <>
+                            <Unlock className="mr-1.5 size-3.5" />
+                            <span>Buka Pendaftaran</span>
+                          </>
+                        )}
+                      </Button>
+                    )}
                   </td>
                 </tr>
               );

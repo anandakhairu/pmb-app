@@ -8,7 +8,6 @@ import {
   MessageSquareText,
   RotateCcw,
   Send,
-  Sparkles,
 } from "lucide-react";
 import { FormattedMessage } from "@/components/ai/chat-widget";
 import { Badge } from "@/components/ui/badge";

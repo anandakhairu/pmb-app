@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, BellOff, Check, CheckCircle2, Loader2, ShieldCheck, Sparkles, X } from "lucide-react";
+import { Bell, BellOff, Check, CheckCircle2, Loader2, ShieldCheck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -228,7 +228,7 @@ export function NotifikasiWebPushPrompt({
                 </>
               ) : (
                 <>
-                  <Sparkles className="size-3.5 mr-1.5" /> Aktifkan Notifikasi Browser
+                  <Bell className="size-3.5 mr-1.5" /> Aktifkan Notifikasi Browser
                 </>
               )}
             </Button>
